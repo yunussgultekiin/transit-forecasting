@@ -1,0 +1,18 @@
+services:
+  backend:
+    build: ./src
+    container_name: transit_backend
+    expose:
+      - "8000"
+    volumes:
+      - ./src:/app
+    environment:
+      - PYTHONUNBUFFERED=1
+
+  frontend:
+    build: ./app
+    container_name: transit_frontend
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
