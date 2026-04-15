@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+from starlette.exceptions import HTTPException
+from app.routers import arrivalreg,crowdreg
 
 app = FastAPI(
     title="Synapse Team: Case 2, Predictive Transit",
@@ -30,6 +32,9 @@ app.add_middleware(
 @app.get("/api/health", tags=["Health Check"])
 def root_check():
     return {"message": "Synapse Team is up and running."}
+
+app.include_router(arrivalreg.router)
+app.include_router(crowdreg.router)
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
