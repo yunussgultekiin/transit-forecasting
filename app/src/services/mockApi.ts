@@ -39,6 +39,7 @@ const buildPrediction = (payload: PredictPayload): PredictionResult => {
 
   return {
     peopleCount,
+    predictedDelayMin: Number((payload.stopSequence / 6).toFixed(2)),
     category,
     bgColor,
     borderColor,

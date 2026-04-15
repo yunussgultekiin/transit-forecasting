@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
@@ -8,6 +9,26 @@ SIVAS_LON_MIN, SIVAS_LON_MAX = 36.85, 37.25
 
 class UserStopInput(BaseModel):
     stop_id: str = Field(pattern=r"^STP-L0[1-5]-\d{2}$")
+    line_id: str | None = Field(default=None, pattern=r"^L0[1-5]$")
+    event_time: datetime | None = None
+    live_overrides: "RealtimeOverrides | None" = None
+
+
+class RealtimeOverrides(BaseModel):
+    departure_delay_min: float | None = None
+    minutes_to_next_bus: float | None = Field(default=None, ge=0)
+    avg_occupancy_pct: float | None = Field(default=None, ge=0, le=100)
+    headway_pressure: float | None = Field(default=None, ge=0)
+    traffic_level: Literal["low", "moderate", "high", "congested"] | None = None
+    speed_factor: float | None = Field(default=None, ge=0, le=1)
+
+    temperature_c: float | None = Field(default=None, ge=-40, le=50)
+    feels_like_c: float | None = Field(default=None, ge=-50, le=55)
+    precipitation_mm: float | None = Field(default=None, ge=0)
+    wind_speed_kmh: float | None = Field(default=None, ge=0)
+    humidity_pct: float | None = Field(default=None, ge=0, le=100)
+    weather_condition: str | None = None
+    weather_severity: float | None = Field(default=None, ge=0)
 
 
 class TransitPredictionFeatures(BaseModel):
@@ -169,3 +190,45 @@ class ArrivalTimePredictionModelOutput(BaseModel):
 
 class PassengersWaitingPredictionModelOutput(BaseModel):
     predicted_passengers_waiting: float = Field(ge=0)
+
+
+class FeatureAttribution(BaseModel):
+    feature: str
+    impact: float
+    value: float | str | None = None
+
+
+class TaskExplanationSummary(BaseModel):
+    model_name: str
+    top_features: list[FeatureAttribution]
+
+
+class PredictionMetadata(BaseModel):
+    timestamp: datetime
+    request_id: str
+    arrival_model_name: str
+    crowd_model_name: str
+    confidence_score: float = Field(ge=0, le=1)
+    advice: str
+
+
+class PredictionInputSnapshot(BaseModel):
+    line_id: str
+    stop_id: str
+    event_time: datetime
+    hour_of_day: int
+    traffic_level: str
+    weather_condition: str
+    temperature_c: float
+    precipitation_mm: float
+    departure_delay_min: float
+    minutes_to_next_bus: float
+    avg_occupancy_pct: float
+
+
+class UnifiedPredictionResponse(BaseModel):
+    predicted_delay_min: float
+    predicted_passengers_waiting: float = Field(ge=0)
+    input_snapshot: PredictionInputSnapshot
+    explanations: list[TaskExplanationSummary]
+    metadata: PredictionMetadata

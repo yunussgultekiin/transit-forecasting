@@ -85,7 +85,7 @@ export function MapComponent({
     <MapContainer
       center={[SIVAS_CENTER.lat, SIVAS_CENTER.lng]}
       zoom={14}
-      style={{ position: "relative", minHeight: "520px", width: "100%" }}
+      style={{ position: "relative", height: "100%", width: "100%" }}
       className="rounded-lg"
     >
       <MapResizeHandler />

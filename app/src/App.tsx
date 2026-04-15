@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { predictCrowd, type PredictionResult } from "./services/api";
 import { busLines, getLineColor } from "./data/busData";
 import BusForm from "./components/BusForm";
@@ -27,7 +27,7 @@ function App() {
     setResult(null);
   };
 
-  const handlePredict = async () => {
+  const runPrediction = useCallback(async () => {
     if (!selectedLine || !selectedBoardingStop) return;
 
     const selectedStop = selectedLine.stops.find(
@@ -51,12 +51,28 @@ function App() {
     } finally {
       setIsLoading(false);
     }
+  }, [selectedLine, selectedBoardingStop]);
+
+  const handlePredict = () => {
+    void runPrediction();
   };
 
+  useEffect(() => {
+    if (!selectedLine || !selectedBoardingStop) return;
+
+    const intervalId = window.setInterval(() => {
+      void runPrediction();
+    }, 30000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [selectedLine, selectedBoardingStop, runPrediction]);
+
   return (
-    <div className="bg-slate-50 min-h-screen py-6 px-4 sm:px-6 lg:px-10">
-      <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <aside className="space-y-6">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-5 lg:h-screen lg:overflow-hidden lg:p-6">
+      <div className="mx-auto grid max-w-7xl gap-4 lg:h-full lg:grid-cols-[360px_minmax(0,1fr)]">
+        <aside className="space-y-4 lg:overflow-y-auto lg:pr-1">
           <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-6">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -92,7 +108,7 @@ function App() {
           )}
         </aside>
 
-        <main className="space-y-6">
+        <main className="flex min-h-0 flex-col gap-4 lg:overflow-hidden">
           <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -119,7 +135,7 @@ function App() {
             )}
           </section>
 
-          <section className="rounded-[28px] overflow-hidden bg-white shadow-sm">
+          <section className="min-h-[380px] flex-1 rounded-[28px] overflow-hidden bg-white shadow-sm">
             <MapComponent
               selectedLineId={selectedLineId}
               selectedBoardingStop={selectedBoardingStop}

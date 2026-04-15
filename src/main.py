@@ -4,10 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+from routers import arrivalreg, predict
 from sqlalchemy import text
 
-from app.database.database import engine, Base
-from app.routers import arrivalreg, crowdreg
+from database import models  # noqa: F401
+from database.database import engine, Base
+from routers import crowdreg
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -28,8 +30,9 @@ app = FastAPI(
     title="Synapse Team: Case 2, Predictive Transit",
     description="This is the API service for Anadolu Hackathon Case 2",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
 
@@ -54,8 +57,9 @@ app.add_middleware(
 def root_check():
     return {"message": "Synapse Team is up and running."}
 
-app.include_router(arrivalreg.router)
-app.include_router(crowdreg.router)
+app.include_router(arrivalreg.router, prefix="/api")
+app.include_router(crowdreg.router, prefix="/api")
+app.include_router(predict.router, prefix="/api")
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

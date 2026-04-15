@@ -39,6 +39,9 @@ function PredictionCard({
         <div>
           <strong>Stop:</strong> {stopText}
         </div>
+        <div>
+          <strong>Predicted Delay:</strong> {result.predictedDelayMin.toFixed(2)} min
+        </div>
       </div>
 
       <div className="mt-4 rounded-xl bg-white/70 p-4 text-slate-800">
