@@ -2,150 +2,116 @@ from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
 VALID_LINE_IDS = {"L01", "L02", "L03", "L04", "L05"}
-
-VALID_STOP_TYPES = {
-    "terminal", "transfer_hub", "university",
-    "hospital", "market", "residential", "regular",
-}
-
 SIVAS_LAT_MIN, SIVAS_LAT_MAX = 39.50, 39.90
 SIVAS_LON_MIN, SIVAS_LON_MAX = 36.85, 37.25
 
 
 class UserStopInput(BaseModel):
-    """User only provides the stop they are at. Everything else is backend-resolved."""
     stop_id: str = Field(pattern=r"^STP-L0[1-5]-\d{2}$")
 
 
-class ArrivalTimePredictionFeatures(BaseModel):
+class TransitPredictionFeatures(BaseModel):
     """
-    Arrival Time Prediction — predict delay_min (MAE)
-    30 features · leakage-free
+    Shared 63-feature contract for both arrival-delay and crowd-estimation models.
     """
+
+    # ── Route / Stop identifiers ──
     line_id: str
-    stop_sequence: int = Field(ge=1)
+    stop_id: str
     stop_type: Literal[
-        "terminal", "transfer_hub", "university",
-        "hospital", "market", "residential", "regular"
+        "terminal", "regular", "residential",
+        "university", "hospital", "market"
     ]
-    day_of_week: int = Field(ge=0, le=6)
-    is_weekend: int = Field(ge=0, le=1)
-    hour_of_day: int = Field(ge=0, le=23)
-    time_bucket: Literal["morning", "afternoon", "evening", "night"]
-    is_rush_hour: int = Field(ge=0, le=1)
-    departure_delay_min: float
-    planned_duration_min: float = Field(ge=0)
-    num_stops: int = Field(ge=1)
-    weather_condition: Literal["clear", "cloudy", "rain", "snow", "fog", "wind"]
-    temperature_c: float = Field(ge=-40, le=50)
-    precipitation_mm: float = Field(ge=0)
-    wind_speed_kmh: float = Field(ge=0)
-    humidity_pct: float = Field(ge=0, le=100)
-    traffic_level: Literal["low", "moderate", "high", "congested"]
-    speed_factor: float = Field(ge=0, le=1)
+
+    # ── Stop geometry ──
+    stop_sequence: int = Field(ge=1)
+    latitude: float = Field(ge=SIVAS_LAT_MIN, le=SIVAS_LAT_MAX)
+    longitude: float = Field(ge=SIVAS_LON_MIN, le=SIVAS_LON_MAX)
     distance_from_prev_km: float = Field(ge=0)
-    scheduled_travel_time_min: float = Field(ge=0)
-    is_terminal: int = Field(ge=0, le=1)
-    is_transfer_hub: int = Field(ge=0, le=1)
-    latitude: float = Field(ge=SIVAS_LAT_MIN, le=SIVAS_LAT_MAX)
-    longitude: float = Field(ge=SIVAS_LON_MIN, le=SIVAS_LON_MAX)
-    avg_occupancy_pct: float = Field(ge=0, le=100)
-    trip_progress: float = Field(ge=0, le=1)
-    transit_delay_risk: float = Field(ge=0, le=1)
-    road_surface: Literal["dry", "wet", "icy", "snow_covered"]
-    weather_severity: float = Field(ge=0)
-    feels_like_c: float = Field(ge=-50, le=55)
-
-    @field_validator("line_id")
-    @classmethod
-    def validate_line_id(cls, v: str) -> str:
-        if v not in VALID_LINE_IDS:
-            raise ValueError(f"line_id must be one of {VALID_LINE_IDS}, got '{v}'")
-        return v
-
-    @field_validator("is_weekend")
-    @classmethod
-    def weekend_matches_day(cls, v: int, info) -> int:
-        dow = info.data.get("day_of_week")
-        if dow is not None:
-            expected = 1 if dow >= 5 else 0
-            if v != expected:
-                raise ValueError(
-                    f"is_weekend={v} conflicts with day_of_week={dow}"
-                )
-        return v
-
-    @field_validator("feels_like_c")
-    @classmethod
-    def feels_like_reasonable(cls, v: float, info) -> float:
-        temp = info.data.get("temperature_c")
-        if temp is not None and abs(v - temp) > 20:
-            raise ValueError(
-                f"feels_like_c={v} deviates >20°C from temperature_c={temp}"
-            )
-        return v
-
-    @field_validator("trip_progress")
-    @classmethod
-    def progress_consistent_with_sequence(cls, v: float, info) -> float:
-        seq = info.data.get("stop_sequence")
-        n = info.data.get("num_stops")
-        if seq is not None and n is not None and n > 0:
-            expected = seq / n
-            if abs(v - expected) > 0.25:
-                raise ValueError(
-                    f"trip_progress={v} inconsistent with "
-                    f"stop_sequence={seq}/num_stops={n} (expected ≈{expected:.2f})"
-                )
-        return v
-
-class ArrivalTimePredictionModelOutput(BaseModel):
-    predicted_delay_min: float
-
-class PassengersWaitingPredictionFeatures(BaseModel):
-    """
-    Passengers Waiting Prediction — predict passengers_waiting (RMSE)
-    30 features · leakage-free
-    """
-    line_id: str
-    stop_sequence: int = Field(ge=1)
-    stop_type: Literal[
-        "terminal", "transfer_hub", "university",
-        "hospital", "market", "residential", "regular"
-    ]
-    day_of_week: int = Field(ge=0, le=6)
-    is_weekend: int = Field(ge=0, le=1)
-    hour_of_day: int = Field(ge=0, le=23)
-    time_bucket: Literal["morning", "afternoon", "evening", "night"]
-    is_rush_hour: int = Field(ge=0, le=1)
-    weather_condition: Literal["clear", "cloudy", "rain", "snow", "fog", "wind"]
-    temperature_c: float = Field(ge=-40, le=50)
-    precipitation_mm: float = Field(ge=0)
-    wind_speed_kmh: float = Field(ge=0)
-    humidity_pct: float = Field(ge=0, le=100)
-    feels_like_c: float = Field(ge=-50, le=55)
-    latitude: float = Field(ge=SIVAS_LAT_MIN, le=SIVAS_LAT_MAX)
-    longitude: float = Field(ge=SIVAS_LON_MIN, le=SIVAS_LON_MAX)
     is_terminal: int = Field(ge=0, le=1)
     is_transfer_hub: int = Field(ge=0, le=1)
     shelter_available: int = Field(ge=0, le=1)
     bench_available: int = Field(ge=0, le=1)
-    minutes_to_next_bus: float = Field(ge=0)
+    stop_facility_score: int = Field(ge=0, le=2)
+
+    # ── Temporal ──
+    day_of_week: int = Field(ge=0, le=6)
+    day_of_month: int = Field(ge=1, le=31)
+    week_of_month: int = Field(ge=1, le=5)
+    hour_of_day: int = Field(ge=0, le=23)
+    hour_sin: float = Field(ge=-1, le=1)
+    hour_cos: float = Field(ge=-1, le=1)
+    time_bucket: Literal[
+        "early_morning", "morning_rush", "midday", "lunch",
+        "afternoon", "evening_rush", "evening"
+    ]
+    is_weekend: int = Field(ge=0, le=1)
+    is_rush_hour: int = Field(ge=0, le=1)
+    is_morning_peak: int = Field(ge=0, le=1)
+    is_evening_peak: int = Field(ge=0, le=1)
+
+    # ── Scheduled trip attributes ──
+    planned_duration_min: float = Field(ge=0)
     num_stops: int = Field(ge=1)
-    passenger_demand_multiplier: float = Field(ge=0)
-    weather_severity: float = Field(ge=0)
+    scheduled_travel_time_min: float = Field(ge=0)
+    scheduled_speed_kmh: float = Field(ge=0)
+    trip_progress: float = Field(ge=0, le=1)
+    bus_capacity: int = Field(ge=1)
+
+    # ── Operational / real-time ──
+    departure_delay_min: float
+    minutes_to_next_bus: float = Field(ge=0)
+    avg_occupancy_pct: float = Field(ge=0, le=100)
+    headway_pressure: float = Field(ge=0)
+    headway_log: float = Field(ge=0)
+    traffic_level: Literal["low", "moderate", "high", "congested"]
+    speed_factor: float = Field(ge=0, le=1)
+
+    # ── Passenger-flow history ──
     pf_avg_passengers_waiting: float = Field(ge=0)
     pf_avg_passengers_boarding: float = Field(ge=0)
     pf_avg_dwell_time_min: float = Field(ge=0)
+    pf_sample_count: float = Field(ge=0)
     pf_std_passengers_waiting: float = Field(ge=0)
     pf_max_passengers_waiting: float = Field(ge=0)
-    headway_pressure: float = Field(ge=0)
+    pf_crowding_level: Literal["empty", "light", "moderate", "busy", "crowded"]
+    passenger_flow_match_level: str
+    passenger_demand_multiplier: float = Field(ge=0)
 
+    # ── Weather ──
+    temperature_c: float = Field(ge=-40, le=50)
+    feels_like_c: float = Field(ge=-50, le=55)
+    temp_feels_like_gap: float
+    precipitation_mm: float = Field(ge=0)
+    precipitation_type: Literal["none", "rain", "snow"]
+    wind_speed_kmh: float = Field(ge=0)
+    wind_direction_deg: float = Field(ge=0, le=360)
+    wind_precip_interaction: float = Field(ge=0)
+    humidity_pct: float = Field(ge=0, le=100)
+    pressure_hpa: float = Field(ge=900, le=1100)
+    visibility_km: float = Field(ge=0)
+    weather_condition: str
+    road_surface: Literal["dry", "wet", "icy", "snow_covered"]
+    weather_severity: float = Field(ge=0)
+    weather_data_match_level: str
+    transit_delay_risk: float = Field(ge=0, le=1)
+    weather_risk_x_speed: float = Field(ge=0)
+    demand_pressure_index: float = Field(ge=0)
+
+    # ── Validators ──
     @field_validator("line_id")
     @classmethod
     def validate_line_id(cls, v: str) -> str:
         if v not in VALID_LINE_IDS:
             raise ValueError(f"line_id must be one of {VALID_LINE_IDS}, got '{v}'")
+        return v
+
+    @field_validator("stop_id")
+    @classmethod
+    def validate_stop_id(cls, v: str, info) -> str:
+        line = info.data.get("line_id")
+        if line and line not in v:
+            raise ValueError(f"stop_id '{v}' does not belong to line_id '{line}'")
         return v
 
     @field_validator("is_weekend")
@@ -155,19 +121,31 @@ class PassengersWaitingPredictionFeatures(BaseModel):
         if dow is not None:
             expected = 1 if dow >= 5 else 0
             if v != expected:
-                raise ValueError(
-                    f"is_weekend={v} conflicts with day_of_week={dow}"
-                )
+                raise ValueError(f"is_weekend={v} conflicts with day_of_week={dow}")
         return v
 
-    @field_validator("feels_like_c")
+    @field_validator("stop_facility_score")
     @classmethod
-    def feels_like_reasonable(cls, v: float, info) -> float:
-        temp = info.data.get("temperature_c")
-        if temp is not None and abs(v - temp) > 20:
+    def facility_score_consistent(cls, v: int, info) -> int:
+        shelter = info.data.get("shelter_available", 0)
+        bench = info.data.get("bench_available", 0)
+        if v != shelter + bench:
             raise ValueError(
-                f"feels_like_c={v} deviates >20°C from temperature_c={temp}"
+                f"stop_facility_score={v} != shelter({shelter}) + bench({bench})"
             )
+        return v
+
+    @field_validator("temp_feels_like_gap")
+    @classmethod
+    def gap_consistent(cls, v: float, info) -> float:
+        temp = info.data.get("temperature_c")
+        feels = info.data.get("feels_like_c")
+        if temp is not None and feels is not None:
+            expected = round(temp - feels, 5)
+            if abs(v - expected) > 0.1:
+                raise ValueError(
+                    f"temp_feels_like_gap={v} != temperature_c({temp}) - feels_like_c({feels})"
+                )
         return v
 
     @field_validator("pf_max_passengers_waiting")
@@ -176,47 +154,18 @@ class PassengersWaitingPredictionFeatures(BaseModel):
         avg = info.data.get("pf_avg_passengers_waiting")
         if avg is not None and v < avg:
             raise ValueError(
-                f"pf_max_passengers_waiting={v} cannot be less than "
-                f"pf_avg_passengers_waiting={avg}"
+                f"pf_max_passengers_waiting={v} < pf_avg_passengers_waiting={avg}"
             )
         return v
 
-    @field_validator("pf_std_passengers_waiting")
-    @classmethod
-    def std_within_range(cls, v: float, info) -> float:
-        max_pw = info.data.get("pf_max_passengers_waiting")
-        if max_pw is not None and v > max_pw:
-            raise ValueError(
-                f"pf_std_passengers_waiting={v} cannot exceed "
-                f"pf_max_passengers_waiting={max_pw}"
-            )
-        return v
+
+ArrivalTimePredictionFeatures = TransitPredictionFeatures
+PassengersWaitingPredictionFeatures = TransitPredictionFeatures
+
+
+class ArrivalTimePredictionModelOutput(BaseModel):
+    predicted_delay_min: float
+
 
 class PassengersWaitingPredictionModelOutput(BaseModel):
     predicted_passengers_waiting: float = Field(ge=0)
-
-"""1. Literal ile Kategorik Kontrol
-API'den gelen kategorik değerlerin sadece geçerli değerler olmasını garanti eder:
-
-stop_type → 7 geçerli değer (terminal, transfer_hub, university, hospital, market, residential, regular)
-time_bucket → 4 geçerli değer (morning, afternoon, evening, night)
-weather_condition → 6 geçerli değer (clear, cloudy, rain, snow, fog, wind)
-traffic_level → 4 geçerli değer (low, moderate, high, congested)
-road_surface → 4 geçerli değer (dry, wet, icy, snow_covered)
-2. Field ile Aralık Kontrolü
-Numerik alanların mantıksal sınırlar içinde olmasını sağlar:
-
-Binary alanlar (is_weekend, is_rush_hour, is_terminal vb.) → 0 veya 1
-Yüzdelik alanlar (humidity_pct, avg_occupancy_pct) → 0–100
-Oran alanlar (speed_factor, trip_progress, transit_delay_risk) → 0–1
-GPS koordinatları → Sivas şehir merkezi aralığı (39.50–39.90°N, 36.85–37.25°E)
-Pozitif olması gereken alanlar (precipitation_mm, wind_speed_kmh vb.) → ≥ 0
-3. field_validator ile Çapraz Alan Doğrulama
-Alanlar arası tutarlılığı kontrol eder — API'den yanlış çekilmiş veriyi yakalamak için en değerli katman:
-
-is_weekend ↔ day_of_week: Çarşamba günü is_weekend=1 gelirse yakalar
-feels_like_c ↔ temperature_c: Hissedilen sıcaklık gerçek sıcaklıktan 20°C'den fazla saparsa yakalar
-trip_progress ↔ stop_sequence/num_stops: İlerleme oranı mantıksal tutarsızsa yakalar
-pf_max ≥ pf_avg: Historik maksimum, ortalamadan küçük olamaz
-pf_std ≤ pf_max: Standart sapma, maksimumu aşamaz
-line_id: Sadece L01–L05 kabul edilir"""
