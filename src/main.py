@@ -1,15 +1,36 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
-from starlette.exceptions import HTTPException
-from app.routers import arrivalreg,crowdreg
+from sqlalchemy import text
+
+from app.database.database import engine, Base
+from app.routers import arrivalreg, crowdreg
+
+logger = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        logger.info("DB erişimi var")
+        Base.metadata.create_all(bind=engine)
+    except Exception as e:
+        logger.error(f"DB bağlantı hatası: {e}")
+    yield
+
 
 app = FastAPI(
     title="Synapse Team: Case 2, Predictive Transit",
     description="This is the API service for Anadolu Hackathon Case 2",
     version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 origins = [
