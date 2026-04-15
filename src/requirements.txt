@@ -12,3 +12,4 @@ jupyterlab
 notebook
 ipykernel
 pydantic
+sqlalchemy

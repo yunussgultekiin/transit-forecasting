@@ -12,6 +12,11 @@ SIVAS_LAT_MIN, SIVAS_LAT_MAX = 39.50, 39.90
 SIVAS_LON_MIN, SIVAS_LON_MAX = 36.85, 37.25
 
 
+class UserStopInput(BaseModel):
+    """User only provides the stop they are at. Everything else is backend-resolved."""
+    stop_id: str = Field(pattern=r"^STP-L0[1-5]-\d{2}$")
+
+
 class ArrivalTimePredictionFeatures(BaseModel):
     """
     Arrival Time Prediction — predict delay_min (MAE)
@@ -94,6 +99,8 @@ class ArrivalTimePredictionFeatures(BaseModel):
                 )
         return v
 
+class ArrivalTimePredictionModelOutput(BaseModel):
+    predicted_delay_min: float
 
 class PassengersWaitingPredictionFeatures(BaseModel):
     """
@@ -184,6 +191,9 @@ class PassengersWaitingPredictionFeatures(BaseModel):
                 f"pf_max_passengers_waiting={max_pw}"
             )
         return v
+
+class PassengersWaitingPredictionModelOutput(BaseModel):
+    predicted_passengers_waiting: float = Field(ge=0)
 
 """1. Literal ile Kategorik Kontrol
 API'den gelen kategorik değerlerin sadece geçerli değerler olmasını garanti eder:
