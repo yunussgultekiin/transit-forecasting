@@ -65,7 +65,7 @@ function BusForm({
         disabled={!selectedLineId || !selectedBoardingStop || isLoading}
         className="w-full rounded-3xl bg-sky-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
-        {isLoading ? "Predicting..." : "Predict"}
+        {isLoading ? "Checking bus status..." : "Check Bus Status"}
       </button>
     </div>
   );

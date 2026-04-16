@@ -59,11 +59,7 @@ function App() {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 p-3 lg:p-4">
       <div className="mx-auto max-w-7xl h-full grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)] lg:h-full">
-
-        {/* ── Sidebar ── */}
         <aside className="flex flex-col gap-3 lg:overflow-y-auto lg:min-h-0">
-
-          {/* Header + Form */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shrink-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">
               Sivas Bus Intelligence
@@ -87,8 +83,6 @@ function App() {
               />
             </div>
           </section>
-
-          {/* Prediction card */}
           {result && (
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shrink-0">
               <PredictionCard
@@ -107,11 +101,7 @@ function App() {
             </section>
           )}
         </aside>
-
-        {/* ── Main ── */}
         <main className="flex flex-col gap-3 lg:min-h-0 lg:overflow-hidden">
-
-          {/* Info cards + overview header */}
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -141,8 +131,6 @@ function App() {
               </div>
             )}
           </section>
-
-          {/* Map – fills remaining height */}
           <section className="min-h-[360px] lg:flex-1 lg:min-h-0 rounded-2xl overflow-hidden bg-white shadow-sm">
             <MapComponent
               selectedLineId={selectedLineId}

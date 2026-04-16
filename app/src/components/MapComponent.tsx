@@ -50,7 +50,7 @@ const createStopIcon = (color: string, isSelected: boolean = false) => {
 };
 
 const busIcon = L.divIcon({
-  html: `<div style="background-color: #FF1744; width: 40px; height: 40px; border-radius: 4px; border: 2px solid white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.5); font-size: 20px;">🚌</div>`,
+  html: `<div style="background-color: #FF1744; width: 40px; height: 40px; border-radius: 4px; border: 2px solid white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.5);"></div>`,
   className: "",
   iconSize: [40, 40],
   popupAnchor: [0, -20],
@@ -157,7 +157,7 @@ export function MapComponent({
           <Popup>
             {result ? (
               <div className="w-64 rounded-3xl bg-white p-4 text-sm shadow-sm">
-                <div className="mb-3 text-lg font-bold text-blue-600">🚌 Bus Information</div>
+                <div className="mb-3 text-lg font-bold text-blue-600">Bus Information</div>
                 <div className="space-y-3 border-t border-slate-200 pt-3 text-slate-700">
                   <div className="flex justify-between text-sm">
                     <span>Line</span>
@@ -197,7 +197,7 @@ export function MapComponent({
               </div>
             ) : (
               <div className="text-sm">
-                <div className="font-semibold">🚌 {selectedLine?.number}</div>
+                <div className="font-semibold">{selectedLine?.number}</div>
                 <div className="text-xs text-slate-600">{selectedStop.name}</div>
               </div>
             )}

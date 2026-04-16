@@ -12,7 +12,6 @@ const crowdIcon = (category: string) =>
 function PredictionCard({ result, lineText, stopText }: PredictionCardProps) {
   return (
     <div className="space-y-3">
-      {/* Top – crowd count + badge */}
       <div
         className="rounded-xl px-4 py-3 flex items-center justify-between gap-3"
         style={{
@@ -38,7 +37,6 @@ function PredictionCard({ result, lineText, stopText }: PredictionCardProps) {
         </div>
       </div>
 
-      {/* Route info */}
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
           <div className="text-slate-400 font-medium mb-0.5">Line</div>
@@ -50,7 +48,6 @@ function PredictionCard({ result, lineText, stopText }: PredictionCardProps) {
         </div>
       </div>
 
-      {/* Delay */}
       <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 flex items-center justify-between text-xs">
         <span className="text-slate-400 font-medium">Predicted delay</span>
         <span
@@ -66,19 +63,17 @@ function PredictionCard({ result, lineText, stopText }: PredictionCardProps) {
         </span>
       </div>
 
-      {/* Advice */}
       <div className="rounded-xl bg-sky-50 border border-sky-100 px-3 py-3">
-        <div className="text-xs font-semibold text-sky-700 mb-1.5 flex items-center gap-1">
-          💡 Recommendation
-        </div>
+      <div className="text-xs font-semibold text-sky-700 mb-1.5">
+        Recommendation
+      </div>
         <p className="text-xs leading-5 text-slate-600">{result.advice}</p>
       </div>
 
-      {/* Next arrivals */}
       <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
-        <div className="text-xs font-semibold text-slate-600 mb-1.5">
-          🚌 Next arrivals
-        </div>
+      <div className="text-xs font-semibold text-slate-600 mb-1.5">
+        Next arrivals
+      </div>
         <div className="flex gap-2">
           {result.nextArrivals.map((arrival, idx) => (
             <div
