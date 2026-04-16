@@ -1,12 +1,12 @@
 services:
   backend:
-    build: ./src
+    build: ./server
     container_name: transit_backend
     command: uvicorn main:app --host 0.0.0.0 --port 8000
     expose:
       - "8000"
     volumes:
-      - ./src:/app
+      - ./server:/app
       - ./data:/data:ro
       - ./artifacts:/artifacts:ro
     environment:
