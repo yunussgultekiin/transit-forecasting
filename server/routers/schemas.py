@@ -1,20 +1,30 @@
+from __future__ import annotations
 from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
 from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 VALID_LINE_IDS = {"L01", "L02", "L03", "L04", "L05"}
 SIVAS_LAT_MIN, SIVAS_LAT_MAX = 39.50, 39.90
 SIVAS_LON_MIN, SIVAS_LON_MAX = 36.85, 37.25
 
+def to_camel(value: str) -> str:
+    parts = value.split("_")
+    return parts[0] + "".join(part.capitalize() for part in parts[1:])
 
-class UserStopInput(BaseModel):
+class APIModel(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+        alias_generator=to_camel,
+        extra="forbid",
+    )
+
+class UserStopInput(APIModel):
     stop_id: str = Field(pattern=r"^STP-L0[1-5]-\d{2}$")
     line_id: str | None = Field(default=None, pattern=r"^L0[1-5]$")
     event_time: datetime | None = None
     live_overrides: "RealtimeOverrides | None" = None
 
-
-class RealtimeOverrides(BaseModel):
+class RealtimeOverrides(APIModel):
     departure_delay_min: float | None = None
     minutes_to_next_bus: float | None = Field(default=None, ge=0)
     avg_occupancy_pct: float | None = Field(default=None, ge=0, le=100)
@@ -30,21 +40,18 @@ class RealtimeOverrides(BaseModel):
     weather_condition: str | None = None
     weather_severity: float | None = Field(default=None, ge=0)
 
-
-class TransitPredictionFeatures(BaseModel):
-    """
-    Shared 63-feature contract for both arrival-delay and crowd-estimation models.
-    """
-
-    # ── Route / Stop identifiers ──
+class TransitPredictionFeatures(APIModel):
     line_id: str
     stop_id: str
     stop_type: Literal[
-        "terminal", "regular", "residential",
-        "university", "hospital", "market"
+        "terminal",
+        "regular",
+        "residential",
+        "university",
+        "hospital",
+        "market",
     ]
 
-    # ── Stop geometry ──
     stop_sequence: int = Field(ge=1)
     latitude: float = Field(ge=SIVAS_LAT_MIN, le=SIVAS_LAT_MAX)
     longitude: float = Field(ge=SIVAS_LON_MIN, le=SIVAS_LON_MAX)
@@ -55,7 +62,6 @@ class TransitPredictionFeatures(BaseModel):
     bench_available: int = Field(ge=0, le=1)
     stop_facility_score: int = Field(ge=0, le=2)
 
-    # ── Temporal ──
     day_of_week: int = Field(ge=0, le=6)
     day_of_month: int = Field(ge=1, le=31)
     week_of_month: int = Field(ge=1, le=5)
@@ -63,15 +69,19 @@ class TransitPredictionFeatures(BaseModel):
     hour_sin: float = Field(ge=-1, le=1)
     hour_cos: float = Field(ge=-1, le=1)
     time_bucket: Literal[
-        "early_morning", "morning_rush", "midday", "lunch",
-        "afternoon", "evening_rush", "evening"
+        "early_morning",
+        "morning_rush",
+        "midday",
+        "lunch",
+        "afternoon",
+        "evening_rush",
+        "evening",
     ]
     is_weekend: int = Field(ge=0, le=1)
     is_rush_hour: int = Field(ge=0, le=1)
     is_morning_peak: int = Field(ge=0, le=1)
     is_evening_peak: int = Field(ge=0, le=1)
 
-    # ── Scheduled trip attributes ──
     planned_duration_min: float = Field(ge=0)
     num_stops: int = Field(ge=1)
     scheduled_travel_time_min: float = Field(ge=0)
@@ -79,7 +89,6 @@ class TransitPredictionFeatures(BaseModel):
     trip_progress: float = Field(ge=0, le=1)
     bus_capacity: int = Field(ge=1)
 
-    # ── Operational / real-time ──
     departure_delay_min: float
     minutes_to_next_bus: float = Field(ge=0)
     avg_occupancy_pct: float = Field(ge=0, le=100)
@@ -88,7 +97,6 @@ class TransitPredictionFeatures(BaseModel):
     traffic_level: Literal["low", "moderate", "high", "congested"]
     speed_factor: float = Field(ge=0, le=1)
 
-    # ── Passenger-flow history ──
     pf_avg_passengers_waiting: float = Field(ge=0)
     pf_avg_passengers_boarding: float = Field(ge=0)
     pf_avg_dwell_time_min: float = Field(ge=0)
@@ -99,7 +107,6 @@ class TransitPredictionFeatures(BaseModel):
     passenger_flow_match_level: str
     passenger_demand_multiplier: float = Field(ge=0)
 
-    # ── Weather ──
     temperature_c: float = Field(ge=-40, le=50)
     feels_like_c: float = Field(ge=-50, le=55)
     temp_feels_like_gap: float
@@ -119,100 +126,96 @@ class TransitPredictionFeatures(BaseModel):
     weather_risk_x_speed: float = Field(ge=0)
     demand_pressure_index: float = Field(ge=0)
 
-    # ── Validators ──
     @field_validator("line_id")
     @classmethod
-    def validate_line_id(cls, v: str) -> str:
-        if v not in VALID_LINE_IDS:
-            raise ValueError(f"line_id must be one of {VALID_LINE_IDS}, got '{v}'")
-        return v
+    def validate_line_id(cls, value: str) -> str:
+        if value not in VALID_LINE_IDS:
+            raise ValueError(f"line_id must be one of {VALID_LINE_IDS}, got '{value}'")
+        return value
 
     @field_validator("stop_id")
     @classmethod
-    def validate_stop_id(cls, v: str, info) -> str:
-        line = info.data.get("line_id")
-        if line and line not in v:
-            raise ValueError(f"stop_id '{v}' does not belong to line_id '{line}'")
-        return v
+    def validate_stop_id(cls, value: str, info) -> str:
+        line_id = info.data.get("line_id")
+        if line_id and line_id not in value:
+            raise ValueError(f"stop_id '{value}' does not belong to line_id '{line_id}'")
+        return value
 
     @field_validator("is_weekend")
     @classmethod
-    def weekend_matches_day(cls, v: int, info) -> int:
-        dow = info.data.get("day_of_week")
-        if dow is not None:
-            expected = 1 if dow >= 5 else 0
-            if v != expected:
-                raise ValueError(f"is_weekend={v} conflicts with day_of_week={dow}")
-        return v
+    def weekend_matches_day(cls, value: int, info) -> int:
+        day_of_week = info.data.get("day_of_week")
+        if day_of_week is not None:
+            expected = 1 if day_of_week >= 5 else 0
+            if value != expected:
+                raise ValueError(f"is_weekend={value} conflicts with day_of_week={day_of_week}")
+        return value
 
     @field_validator("stop_facility_score")
     @classmethod
-    def facility_score_consistent(cls, v: int, info) -> int:
-        shelter = info.data.get("shelter_available", 0)
-        bench = info.data.get("bench_available", 0)
-        if v != shelter + bench:
+    def facility_score_consistent(cls, value: int, info) -> int:
+        shelter_available = info.data.get("shelter_available", 0)
+        bench_available = info.data.get("bench_available", 0)
+        if value != shelter_available + bench_available:
             raise ValueError(
-                f"stop_facility_score={v} != shelter({shelter}) + bench({bench})"
+                "stop_facility_score must equal shelter_available + bench_available"
             )
-        return v
+        return value
 
     @field_validator("temp_feels_like_gap")
     @classmethod
-    def gap_consistent(cls, v: float, info) -> float:
-        temp = info.data.get("temperature_c")
-        feels = info.data.get("feels_like_c")
-        if temp is not None and feels is not None:
-            expected = round(temp - feels, 5)
-            if abs(v - expected) > 0.1:
+    def gap_consistent(cls, value: float, info) -> float:
+        temperature_c = info.data.get("temperature_c")
+        feels_like_c = info.data.get("feels_like_c")
+        if temperature_c is not None and feels_like_c is not None:
+            expected = round(float(temperature_c) - float(feels_like_c), 5)
+            if abs(float(value) - expected) > 0.1:
                 raise ValueError(
-                    f"temp_feels_like_gap={v} != temperature_c({temp}) - feels_like_c({feels})"
+                    "temp_feels_like_gap must equal temperature_c - feels_like_c"
                 )
-        return v
+        return value
 
     @field_validator("pf_max_passengers_waiting")
     @classmethod
-    def max_gte_avg(cls, v: float, info) -> float:
-        avg = info.data.get("pf_avg_passengers_waiting")
-        if avg is not None and v < avg:
+    def max_gte_avg(cls, value: float, info) -> float:
+        average_waiting = info.data.get("pf_avg_passengers_waiting")
+        if average_waiting is not None and value < average_waiting:
             raise ValueError(
-                f"pf_max_passengers_waiting={v} < pf_avg_passengers_waiting={avg}"
+                "pf_max_passengers_waiting cannot be smaller than pf_avg_passengers_waiting"
             )
-        return v
-
+        return value
 
 ArrivalTimePredictionFeatures = TransitPredictionFeatures
 PassengersWaitingPredictionFeatures = TransitPredictionFeatures
 
-
-class ArrivalTimePredictionModelOutput(BaseModel):
+class ArrivalTimePredictionModelOutput(APIModel):
     predicted_delay_min: float
 
-
-class PassengersWaitingPredictionModelOutput(BaseModel):
+class PassengersWaitingPredictionModelOutput(APIModel):
     predicted_passengers_waiting: float = Field(ge=0)
 
-
-class FeatureAttribution(BaseModel):
-    feature: str
+class FeatureAttribution(APIModel):
+    feature_key: str
+    feature_label: str
     impact: float
+    direction: Literal["increases", "decreases", "neutral"]
     value: float | str | None = None
 
-
-class TaskExplanationSummary(BaseModel):
+class TaskExplanationSummary(APIModel):
     model_name: str
+    model_label: str
     top_features: list[FeatureAttribution]
 
-
-class PredictionMetadata(BaseModel):
+class PredictionMetadata(APIModel):
     timestamp: datetime
     request_id: str
     arrival_model_name: str
     crowd_model_name: str
     confidence_score: float = Field(ge=0, le=1)
+    confidence_label: Literal["low", "medium", "high"]
     advice: str
 
-
-class PredictionInputSnapshot(BaseModel):
+class PredictionInputSnapshot(APIModel):
     line_id: str
     stop_id: str
     event_time: datetime
@@ -225,10 +228,20 @@ class PredictionInputSnapshot(BaseModel):
     minutes_to_next_bus: float
     avg_occupancy_pct: float
 
+class PredictionSummary(APIModel):
+    delay_status: Literal["stable", "moderate", "high"]
+    crowd_status: Literal["light", "moderate", "heavy"]
+    operational_note: str
 
-class UnifiedPredictionResponse(BaseModel):
+class NextArrivalItem(APIModel):
+    clock_label: str
+    eta_label: str
+
+class UnifiedPredictionResponse(APIModel):
     predicted_delay_min: float
     predicted_passengers_waiting: float = Field(ge=0)
     input_snapshot: PredictionInputSnapshot
+    next_arrivals: list[NextArrivalItem]
     explanations: list[TaskExplanationSummary]
     metadata: PredictionMetadata
+    summary: PredictionSummary

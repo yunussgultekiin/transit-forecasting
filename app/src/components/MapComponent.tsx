@@ -63,15 +63,6 @@ const centerIcon = L.divIcon({
   popupAnchor: [0, -14],
 });
 
-const getNextHours = (currentHour: string | number): number[] => {
-  try {
-    const hour = parseInt(currentHour.toString());
-    return [hour, (hour + 1) % 24, (hour + 2) % 24];
-  } catch {
-    return [8, 9, 10];
-  }
-};
-
 export function MapComponent({
   selectedLineId,
   selectedBoardingStop,
@@ -84,7 +75,7 @@ export function MapComponent({
   return (
     <MapContainer
       center={[SIVAS_CENTER.lat, SIVAS_CENTER.lng]}
-      zoom={14}
+      zoom={13}
       style={{ position: "relative", height: "100%", width: "100%" }}
       className="rounded-lg"
     >
@@ -93,7 +84,7 @@ export function MapComponent({
 
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; OpenStreetMap contributors'
+        attribution="&copy; OpenStreetMap contributors"
       />
 
       <Marker position={[SIVAS_CENTER.lat, SIVAS_CENTER.lng]} icon={centerIcon}>
@@ -128,21 +119,27 @@ export function MapComponent({
             >
               <Popup>
                 <div className="text-sm">
-                  <div className="font-semibold">{selectedLine.number} - {stop.name}</div>
-                  <div className="text-xs text-slate-600 mt-1">Stop Sequence: {stop.sequence}</div>
+                  <div className="font-semibold">
+                    {selectedLine.number} - {stop.name}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-600">
+                    Stop Sequence: {stop.sequence}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-600">
+                    Distance from previous stop: {stop.distanceFromPrevKm.toFixed(2)} km
+                  </div>
+
                   {selectedBoardingStop === stop.id && result && (
                     <div className="mt-2 border-t border-slate-200 pt-2">
-                      <div className="text-xs font-medium text-slate-700 mb-2">Bus Times:</div>
+                      <div className="mb-2 text-xs font-medium text-slate-700">Bus Times:</div>
                       <div className="space-y-1">
-                        {getNextHours(result.hour).map((hour, idx) => (
+                        {result.nextArrivals.map((arrival, idx) => (
                           <div
-                            key={idx}
-                            className="text-xs rounded-xl bg-blue-50 px-3 py-2"
+                            key={`${stop.id}-${idx}`}
+                            className="rounded-xl bg-blue-50 px-3 py-2 text-xs"
                           >
-                            <span className="font-semibold">{String(hour).padStart(2, '0')}:00</span>
-                            <span className="text-slate-600 ml-2">
-                              {idx === 0 ? "5-10 min" : `~${15 + idx * 20} min`}
-                            </span>
+                            <span className="font-semibold">{arrival.clockLabel}</span>
+                            <span className="ml-2 text-slate-600">{arrival.etaLabel}</span>
                           </div>
                         ))}
                       </div>
@@ -159,8 +156,8 @@ export function MapComponent({
         <Marker position={[selectedStop.lat, selectedStop.lng]} icon={busIcon}>
           <Popup>
             {result ? (
-              <div className="w-64 bg-white rounded-3xl p-4 text-sm shadow-sm">
-                <div className="font-bold text-lg text-blue-600 mb-3">🚌 Bus Information</div>
+              <div className="w-64 rounded-3xl bg-white p-4 text-sm shadow-sm">
+                <div className="mb-3 text-lg font-bold text-blue-600">🚌 Bus Information</div>
                 <div className="space-y-3 border-t border-slate-200 pt-3 text-slate-700">
                   <div className="flex justify-between text-sm">
                     <span>Line</span>
@@ -174,12 +171,13 @@ export function MapComponent({
                   <div className="rounded-2xl bg-slate-50 p-3 text-sm">
                     <div className="font-semibold text-slate-900">Next arrivals</div>
                     <div className="mt-2 space-y-2">
-                      {getNextHours(result.hour).map((hour, idx) => (
-                        <div key={idx} className="flex justify-between rounded-2xl bg-white px-3 py-2 text-xs">
-                          <span className="font-semibold">{String(hour).padStart(2, '0')}:00</span>
-                          <span className="text-sky-600">
-                            {idx === 0 ? "5-10 min" : `~${15 + idx * 20} min`}
-                          </span>
+                      {result.nextArrivals.map((arrival) => (
+                        <div
+                          key={`${selectedStop.id}-${arrival.clockLabel}`}
+                          className="flex justify-between rounded-2xl bg-white px-3 py-2 text-xs"
+                        >
+                          <span className="font-semibold">{arrival.clockLabel}</span>
+                          <span className="text-sky-600">{arrival.etaLabel}</span>
                         </div>
                       ))}
                     </div>

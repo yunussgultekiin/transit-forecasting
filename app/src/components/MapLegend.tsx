@@ -10,8 +10,9 @@ type MapLegendProps = {
 
 const trafficLevels = [
   { label: "Low", color: "#22C55E", description: "Smooth traffic" },
-  { label: "Medium", color: "#F59E0B", description: "Moderate delays" },
+  { label: "Moderate", color: "#F59E0B", description: "Some delay risk" },
   { label: "High", color: "#EF4444", description: "Heavy congestion" },
+  { label: "Congested", color: "#B91C1C", description: "Strong pressure" },
 ];
 
 export default function MapLegend({ selectedLine, result, lineColor }: MapLegendProps) {
@@ -54,27 +55,16 @@ export default function MapLegend({ selectedLine, result, lineColor }: MapLegend
                 </div>
               </div>
             ))}
-          </div>
 
-          {result && (
-            <div className="mt-4 rounded-3xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-              <div className="font-semibold text-slate-900">Live status</div>
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span>Traffic</span>
-                  <span className="font-semibold">{result.traffic}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Weather</span>
-                  <span className="font-semibold">{result.weather}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Next bus</span>
-                  <span className="font-semibold">{result.nextBusMinutes} min</span>
+            {result && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">
+                <div className="font-semibold text-slate-900">Current prediction</div>
+                <div className="mt-2 text-xs text-slate-500">
+                  Delay {result.delayText} · Next bus {result.nextBusMinutes} min
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

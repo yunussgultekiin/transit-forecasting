@@ -5,44 +5,51 @@ type InfoCardsProps = {
 };
 
 function InfoCards({ result }: InfoCardsProps) {
-  const cardClass =
-    "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
-
   return (
-    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className={cardClass}>
-        <div className="text-sm text-slate-500">Hour</div>
-        <div className="mt-1 text-xl font-bold text-slate-800">
-          {result.hour}
-        </div>
-      </div>
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <Card label="Hour" value={result.hour} />
+      <Card
+        label="Delay"
+        value={result.delayText}
+        valueClass={
+          result.predictedDelayMin <= 0.1
+            ? "text-emerald-600"
+            : result.predictedDelayMin <= 3
+            ? "text-amber-600"
+            : "text-red-600"
+        }
+      />
+      <Card label="Weather" value={result.weather} />
+      <Card
+        label="Traffic"
+        value={result.traffic}
+        valueClass={
+          result.traffic === "Low"
+            ? "text-emerald-600"
+            : result.traffic === "Moderate"
+            ? "text-amber-600"
+            : "text-red-600"
+        }
+      />
+      <Card label="Next Bus" value={`${result.nextBusMinutes} min`} />
+    </div>
+  );
+}
 
-      <div className={cardClass}>
-        <div className="text-sm text-slate-500">Delay</div>
-        <div className="mt-1 text-xl font-bold text-slate-800">
-          {result.predictedDelayMin.toFixed(2)} min
-        </div>
-      </div>
-
-      <div className={cardClass}>
-        <div className="text-sm text-slate-500">Weather</div>
-        <div className="mt-1 text-xl font-bold text-slate-800">
-          {result.weather}
-        </div>
-      </div>
-
-      <div className={cardClass}>
-        <div className="text-sm text-slate-500">Traffic</div>
-        <div className="mt-1 text-xl font-bold text-slate-800">
-          {result.traffic}
-        </div>
-      </div>
-
-      <div className={cardClass}>
-        <div className="text-sm text-slate-500">Next Bus</div>
-        <div className="mt-1 text-xl font-bold text-slate-800">
-          {result.nextBusMinutes} min
-        </div>
+function Card({
+  label,
+  value,
+  valueClass = "text-slate-800",
+}: {
+  label: string;
+  value: string;
+  valueClass?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2.5">
+      <div className="text-xs text-slate-400 font-medium">{label}</div>
+      <div className={`mt-0.5 text-sm font-bold truncate ${valueClass}`}>
+        {value}
       </div>
     </div>
   );
