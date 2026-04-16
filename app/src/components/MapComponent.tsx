@@ -50,10 +50,44 @@ const createStopIcon = (color: string, isSelected: boolean = false) => {
 };
 
 const busIcon = L.divIcon({
-  html: `<div style="background-color: #FF1744; width: 40px; height: 40px; border-radius: 4px; border: 2px solid white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.5);"></div>`,
+  html: `
+    <div
+      style="
+        position: relative;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <div
+        style="
+          position: absolute;
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          background: rgba(14, 165, 233, 0.18);
+          transform: scale(1.35);
+        "
+      ></div>
+
+      <div
+        style="
+          position: relative;
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #0ea5e9, #0284c7);
+          border: 3px solid #ffffff;
+          box-shadow: 0 6px 14px rgba(2, 132, 199, 0.28);
+        "
+      ></div>
+    </div>
+  `,
   className: "",
-  iconSize: [40, 40],
-  popupAnchor: [0, -20],
+  iconSize: [30, 30],
+  popupAnchor: [0, -15],
 });
 
 const centerIcon = L.divIcon({
