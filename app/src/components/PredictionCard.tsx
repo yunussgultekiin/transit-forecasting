@@ -5,6 +5,8 @@ type PredictionCardProps = {
 };
 
 function PredictionCard({ result }: PredictionCardProps) {
+  const summary = result.explanations[0]?.summary?.trim() || result.advice;
+
   return (
     <div className="h-full">
       <div className="h-full overflow-y-auto rounded-xl border border-sky-100 bg-sky-50 px-4 py-4">
@@ -12,7 +14,7 @@ function PredictionCard({ result }: PredictionCardProps) {
           Prediction summary
         </div>
 
-        <p className="text-sm leading-6 text-slate-600">{result.advice}</p>
+        <p className="text-sm leading-6 text-slate-600">{summary}</p>
       </div>
     </div>
   );

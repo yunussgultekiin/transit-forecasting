@@ -1,33 +1,20 @@
-import type { ExplanationSummary, PredictionResult } from "../services/api";
+import type { PredictionResult } from "../services/api";
 
 type InfoCardsProps = {
   result: PredictionResult;
 };
 
 function InfoCards({ result }: InfoCardsProps) {
-  const delayHint = findExplanationSummary(result.explanations, [
-    "delay explanation",
-    "arrival",
-  ]);
-
-  const waitingHint = findExplanationSummary(result.explanations, [
-    "waiting demand explanation",
-    "crowd estimation",
-    "crowd_estimation",
-  ]);
-
   return (
     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       <Card
         label="Estimated waiting"
         value={`~${result.peopleCount} people`}
-        hint={waitingHint}
       />
       <Card label="Hour" value={result.hour} />
       <Card
         label="Delay"
         value={result.delayText}
-        hint={delayHint}
         valueClass={
           result.predictedDelayMin <= 0.1
             ? "text-emerald-600"
@@ -51,20 +38,6 @@ function InfoCards({ result }: InfoCardsProps) {
       <Card label="Next Bus" value={`${result.nextBusMinutes} min`} />
     </div>
   );
-}
-
-function findExplanationSummary(
-  explanations: ExplanationSummary[],
-  keywords: string[]
-): string | undefined {
-  const normalizedKeywords = keywords.map((item) => item.toLowerCase());
-
-  const exactMatch = explanations.find((item) => {
-    const haystack = `${item.title} ${item.modelName} ${item.modelLabel}`.toLowerCase();
-    return normalizedKeywords.some((keyword) => haystack.includes(keyword));
-  });
-
-  return exactMatch?.summary;
 }
 
 function Card({

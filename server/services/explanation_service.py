@@ -22,11 +22,8 @@ from services.config import (
     CATEGORICAL_PREFIXES,
     EXPLANATION_LOGGER_NAME,
     EXPLANATION_TOP_N_DEFAULT,
-    EXPLANATION_UI_FEATURE_LIMIT,
     FEATURE_LABELS,
     HIDDEN_FEATURE_KEYS,
-    TASK_UI_PRIORITY,
-    UI_EXCLUDED_FEATURE_KEYS,
 )
 from models.config import (
     ARRIVAL_MODEL_ENV_KEY,
@@ -119,30 +116,111 @@ class ExplanationService:
             predicted_class_label=predicted_crowding_level,
         )
 
-        arrival_features = self._select_ui_features(arrival_draft, limit=2)
-        crowd_features = self._select_ui_features(crowd_draft, limit=2)
-        crowding_features = self._select_ui_features(crowding_draft, limit=2)
+        combined_summary = self._build_combined_user_summary(
+            arrival_draft=arrival_draft,
+            crowd_draft=crowd_draft,
+            predicted_delay_min=predicted_delay_min,
+            predicted_passengers_waiting=predicted_passengers_waiting,
+            predicted_crowding_level=predicted_crowding_level,
+        )
 
         return [
-            self._finalize_summary(
-                draft=arrival_draft,
-                title="Delay explanation",
-                summary=self._build_arrival_ui_text(predicted_delay_min),
-                selected_features=arrival_features,
-            ),
-            self._finalize_summary(
-                draft=crowd_draft,
-                title="Waiting demand explanation",
-                summary=self._build_crowd_ui_text(predicted_passengers_waiting),
-                selected_features=crowd_features,
-            ),
-            self._finalize_summary(
-                draft=crowding_draft,
-                title="Crowding explanation",
-                summary=self._build_crowding_ui_text(predicted_crowding_level),
-                selected_features=crowding_features,
-            ),
+            TaskExplanationSummary(
+                model_name="combined",
+                model_label="Prediction Summary",
+                title="Prediction Summary",
+                summary=combined_summary,
+                key_drivers=[],
+            )
         ]
+
+    def _build_combined_user_summary(
+        self,
+        arrival_draft: _TaskSummaryDraft,
+        crowd_draft: _TaskSummaryDraft,
+        predicted_delay_min: float,
+        predicted_passengers_waiting: float,
+        predicted_crowding_level: str,
+    ) -> str:
+        # Delay sentence — cite the top SHAP driver when meaningful
+        top_arrival = arrival_draft.ranked_features[0] if arrival_draft.ranked_features else None
+        delay_reason = self._build_reason_phrase(top_arrival) if top_arrival else None
+
+        delay_min_rounded = max(1, int(round(predicted_delay_min)))
+        plural = "s" if delay_min_rounded != 1 else ""
+
+        if predicted_delay_min <= 0.5:
+            delay_sentence = "Your bus is running on schedule."
+        elif predicted_delay_min <= 3:
+            if delay_reason:
+                delay_sentence = (
+                    f"Expect a short delay of about {delay_min_rounded} minute{plural}, "
+                    f"mainly due to {delay_reason}."
+                )
+            else:
+                delay_sentence = f"Expect a short delay of about {delay_min_rounded} minute{plural}."
+        else:
+            if delay_reason:
+                delay_sentence = (
+                    f"The bus may run about {delay_min_rounded} minutes late, "
+                    f"mostly due to {delay_reason}."
+                )
+            else:
+                delay_sentence = f"The bus may run about {delay_min_rounded} minutes late."
+
+        # Crowd sentence
+        waiting_count = max(0, int(round(predicted_passengers_waiting)))
+        if waiting_count <= 4:
+            crowd_sentence = "Only a few people are expected at this stop."
+        elif waiting_count <= 12:
+            crowd_sentence = f"Around {waiting_count} people are expected at this stop."
+        else:
+            crowd_sentence = (
+                f"This stop may be quite busy — around {waiting_count} people are expected."
+            )
+
+        # Stop crowd sentence — combines the predicted count with the crowding classification
+        waiting_count = max(0, int(round(predicted_passengers_waiting)))
+        level = predicted_crowding_level.lower()
+
+        if level == "low":
+            crowd_sentence = (
+                f"{'Only a few' if waiting_count <= 4 else f'Around {waiting_count}'} people "
+                f"are expected at this stop, and demand looks low for this time slot."
+            )
+        elif level == "high":
+            crowd_sentence = (
+                f"Around {waiting_count} people are expected at this stop, "
+                f"and demand is high so the queue may grow quickly."
+            )
+        else:
+            crowd_sentence = (
+                f"Around {waiting_count} people are expected at this stop, "
+                f"which is a typical load for this time."
+            )
+
+        # Practical third sentence based on the combination of delay + crowding
+        if predicted_delay_min > 3 and level == "high":
+            tip = (
+                "Given the delay and high stop demand, passengers may accumulate, "
+                "so consider arriving a few minutes early."
+            )
+        elif predicted_delay_min > 3:
+            tip = (
+                "The delay may cause passengers to build up at the stop, "
+                "so plan a bit of extra time."
+            )
+        elif level == "high":
+            tip = "High demand means the bus may fill up quickly after it arrives."
+        elif level == "low" and predicted_delay_min <= 1:
+            tip = "Conditions look good overall, so this should be a smooth trip."
+        else:
+            tip = None
+
+        parts = [delay_sentence, crowd_sentence]
+        if tip:
+            parts.append(tip)
+        return " ".join(parts)
 
     @staticmethod
     def _build_task_explainer(model_name: str, model_path: Path) -> _TaskExplainer:
@@ -365,72 +443,6 @@ class ExplanationService:
         if impact < 0:
             return "lower"
         return "neutral"
-
-    @staticmethod
-    def _build_arrival_ui_text(predicted_delay_min: float) -> str:
-        if predicted_delay_min <= 1:
-            return "The bus is expected to stay close to schedule."
-        if predicted_delay_min <= 4:
-            return "A small delay is expected on this route."
-        return "This route may run noticeably late."
-
-    @staticmethod
-    def _build_crowd_ui_text(predicted_passengers_waiting: float) -> str:
-        waiting_count = max(0, int(round(predicted_passengers_waiting)))
-
-        if waiting_count <= 5:
-            return "This stop should stay relatively calm."
-        if waiting_count <= 12:
-            return "A normal queue is expected at this stop."
-        return "This stop may get busy soon."
-
-    def _build_crowding_ui_text(self, predicted_crowding_level: str) -> str:
-        crowding_label = self._humanize_crowding_level(predicted_crowding_level)
-
-        if crowding_label == "low":
-            return "Onboard crowding looks low right now."
-        if crowding_label == "high":
-            return "Onboard crowding looks high right now."
-        return "Onboard crowding looks moderate right now."
-
-    def _select_ui_features(
-        self,
-        draft: _TaskSummaryDraft,
-        limit: int = EXPLANATION_UI_FEATURE_LIMIT,
-    ) -> list[_RankedFeature]:
-        priority_keys = TASK_UI_PRIORITY.get(draft.model_name, [])
-        selected: list[_RankedFeature] = []
-        used_keys: set[str] = set()
-
-        for key in priority_keys:
-            for feature in draft.ranked_features:
-                if feature.feature_key != key:
-                    continue
-                if feature.feature_key in UI_EXCLUDED_FEATURE_KEYS:
-                    continue
-                if feature.feature_key in used_keys:
-                    continue
-
-                selected.append(feature)
-                used_keys.add(feature.feature_key)
-                break
-
-            if len(selected) >= limit:
-                return selected
-
-        for feature in draft.ranked_features:
-            if feature.feature_key in UI_EXCLUDED_FEATURE_KEYS:
-                continue
-            if feature.feature_key in used_keys:
-                continue
-
-            selected.append(feature)
-            used_keys.add(feature.feature_key)
-
-            if len(selected) >= limit:
-                break
-
-        return selected
 
     def _build_reason_phrase(self, feature: _RankedFeature) -> str:
         key = feature.feature_key
