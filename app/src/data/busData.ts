@@ -43,10 +43,6 @@ const DISTANCE_PROFILES_KM: Record<string, number[]> = {
 
 const KM_TO_DEGREE_LAT = 1 / 111;
 
-/**
- * Builds stops centred on SIVAS_CENTER so every route passes through the city core.
- * The SCALE factor keeps all routes within the urban boundary (no lake crossings).
- */
 const buildApproximateRouteStops = (
   lineId: string,
   distancesKm: number[],
@@ -59,8 +55,6 @@ const buildApproximateRouteStops = (
 
   const scaledDistances = distancesKm.map((d) => d * SCALE);
   const totalKm = scaledDistances.reduce((a, b) => a + b, 0);
-
-  // Start so the midpoint of the route lands exactly on city centre
   let cumulativeKm = -(totalKm / 2);
 
   return scaledDistances.map((distanceFromPrevKm, index) => {
@@ -68,8 +62,7 @@ const buildApproximateRouteStops = (
 
     const progress =
       scaledDistances.length === 1 ? 0 : index / (scaledDistances.length - 1);
-
-    // Subtle lateral wave — proportionally smaller after scaling
+      
     const waveKm =
       Math.sin(progress * Math.PI * 1.2 + lineIndex * 0.55) *
       (0.06 + lineIndex * 0.01);

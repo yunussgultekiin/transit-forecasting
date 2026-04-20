@@ -3,66 +3,152 @@
 Predictive Transit system for Anadolu Hackathon 2026 (Case 2).
 
 This project predicts:
-- bus arrival delay (in minutes)
+- bus arrival delay (minutes)
 - passengers waiting at a stop
 - crowding level (low / medium / high)
 
 It includes a FastAPI backend, a React frontend, trained model artifacts, and explainability outputs.
 
-## Solution Overview
+## Highlights
 
-Predictive Transit delivers a single operational view of expected delays, stop demand,
-and crowding risk. The backend converts user stop selections into a consistent feature
-vector, runs three trained pipelines, and returns a unified response that includes
-confidence, next-arrival slots, and a readable explanation summary. The frontend maps
-the prediction to a live route dashboard with actionable indicators.
+- Unified `/api/predict` endpoint with delay, crowd, crowding level, and explanations
+- Two input modes: minimal stop input or full feature payload
+- SHAP-based explanation summaries and operational advice
+- React dashboard with live map and status cards
 
-## Architecture
+## Architecture And Stack
 
 - Backend: FastAPI + Pydantic
-- ML: scikit-learn Pipeline + XGBoost regressors + SHAP
+- ML: scikit-learn Pipeline + XGBoost + SHAP
 - Frontend: React + TypeScript + Vite + Tailwind + Leaflet
-- Artifacts: trained model files, JSON reports, and test prediction CSVs
+- Artifacts: trained model files, JSON reports, and prediction CSVs
 
 Main API routes:
-- POST /api/predict (unified response with delay, crowd, confidence, summary, explanations)
+- POST /api/predict (unified response)
 - POST /api/arrival/
 - POST /api/crowd/
 - GET /api/health
 
-## Model Diagram
+## System Diagram
 
 ```mermaid
-flowchart LR
-	A[User selects line + stop] --> B[FeatureBuilder]
-	B --> C[Preprocessing Pipeline]
-	C --> D1[Arrival Delay Model]
-	C --> D2[Crowd Estimation Model]
-	C --> D3[Crowding Level Model]
-	D1 --> E[Prediction Service]
-	D2 --> E
-	D3 --> E
-	C --> F[SHAP Explanation Service]
-	E --> G[Unified API Response]
-	F --> G
-	G --> H[React UI Cards + Map]
+flowchart TB
+	subgraph Client
+		UI[React Dashboard]
+	end
+
+	subgraph API
+		FEAT[Feature Builder]
+		PREP[Preprocess Pipeline]
+		ARR[Arrival Delay Model]
+		CROWD[Crowd Estimation Model]
+		LEVEL[Crowding Level Model]
+		EXPL[SHAP Explanation Service]
+		PRED[Prediction Service]
+	end
+
+	UI -->|line_id, stop_id, event_time| FEAT
+	FEAT --> PREP
+	PREP --> ARR
+	PREP --> CROWD
+	PREP --> LEVEL
+	ARR --> PRED
+	CROWD --> PRED
+	LEVEL --> PRED
+	PREP --> EXPL
+	EXPL --> PRED
+	PRED -->|unified response| UI
 ```
 
 ## Unified Prediction Flow
 
-1. The frontend submits `line_id`, `stop_id`, and `event_time` to `/api/predict`.
-2. `PredictionService` builds the full feature set from the master preprocessed data
-	and the live override inputs.
-3. Three pipelines run in parallel: arrival delay regression, crowd estimation
-	regression, and crowding level classification.
-4. `ExplanationService` generates SHAP-based summaries and a concise user-facing
-	explanation sentence.
-5. The API returns the prediction, confidence score, next-arrival slots, and an input
-	snapshot for traceability in the UI.
+1. The frontend submits `line_id`, `stop_id`, and optional `event_time` to `/api/predict`.
+2. `PredictionService` builds the full feature set from the master preprocessed data and any live overrides.
+3. Three pipelines run in parallel: arrival delay regression, crowd estimation regression, and crowding level classification.
+4. `ExplanationService` produces SHAP-based summaries and a concise advice sentence.
+5. The API returns the prediction, next-arrival slots, and an input snapshot for traceability in the UI.
+
+## API Usage
+
+### Option A: Minimal Stop Input
+
+Send only the stop context and optional live overrides. The backend will construct the full feature vector.
+
+```bash
+curl -X POST http://localhost:8000/api/predict \
+	-H "Content-Type: application/json" \
+	-d '{
+		"lineId": "L01",
+		"stopId": "STP-L01-03",
+		"eventTime": "2026-04-18T12:30:00Z",
+		"liveOverrides": {
+			"minutesToNextBus": 6,
+			"departureDelayMin": 2.5,
+			"trafficLevel": "moderate",
+			"weatherCondition": "clear"
+		}
+	}'
+```
+
+### Option B: Full Feature Payload
+
+Provide the complete `TransitPredictionFeatures` payload. This is useful for testing or offline runs.
+The OpenAPI example shows the full schema at `/api/docs`.
+
+### Response Shape (Unified)
+
+```json
+{
+	"predictedDelayMin": 1.8,
+	"predictedPassengersWaiting": 22.4,
+	"predictedCrowdingLevel": "medium",
+	"inputSnapshot": {
+		"lineId": "L01",
+		"stopId": "STP-L01-03",
+		"eventTime": "2026-04-18T12:30:00Z",
+		"hourOfDay": 12,
+		"trafficLevel": "moderate",
+		"weatherCondition": "clear",
+		"temperatureC": 12,
+		"precipitationMm": 0,
+		"departureDelayMin": 2.5,
+		"minutesToNextBus": 6,
+		"avgOccupancyPct": 45
+	},
+	"nextArrivals": [
+		{"clockLabel": "12:36", "etaLabel": "in 6 min"},
+		{"clockLabel": "12:44", "etaLabel": "+8 min"}
+	],
+	"explanations": [
+		{
+			"modelName": "arrival_delay",
+			"modelLabel": "Arrival Delay",
+			"title": "Delay drivers",
+			"summary": "Traffic and headway pressure add a small delay.",
+			"keyDrivers": [
+				{"label": "Traffic level", "effect": "higher", "reason": "moderate", "value": "moderate"}
+			]
+		}
+	],
+	"metadata": {
+		"timestamp": "2026-04-18T12:30:01Z",
+		"requestId": "a0f4b0b6-76cf-4f45-a281-3b9fa7a0d7b7",
+		"arrivalModelName": "arrival_delay",
+		"crowdModelName": "crowd_estimation",
+		"crowdingModelName": "crowding_level",
+		"advice": "A small delay is expected on this route. 22 people waiting (medium crowding)."
+	},
+	"summary": {
+		"delayStatus": "moderate",
+		"crowdStatus": "moderate",
+		"operationalNote": "Monitor the stop for moderate demand."
+	}
+}
+```
 
 ## Data And Feature Strategy
 
-Training and inference are based on a merged tabular dataset (`master_preprocessed.csv`).
+Training and inference are based on a merged dataset: `data/raw/master_preprocessed.csv`.
 
 Feature strategy:
 - 63 raw input features
@@ -81,8 +167,7 @@ Feature groups include:
 
 ## Dataset Summary (Synthetic)
 
-The dataset simulates Sivas, Turkey bus operations in March 2025 and is used for
-both training and feature construction.
+The dataset simulates Sivas, Turkey bus operations in March 2025 and is used for both training and feature construction.
 
 Key files:
 - data/preprocessed/bus_stops.csv: static stop metadata (62 stops, 5 lines)
@@ -99,16 +184,15 @@ Key statistics:
 
 ## Dummy Data Generation Logic
 
-The dataset is synthetic and was generated with data science principles in mind. The
-dummy values are not arbitrary; they follow realistic ranges, constraints, and
-correlations to mimic city bus operations.
+The dataset is synthetic and was generated with data science principles in mind. The values follow realistic ranges,
+constraints, and correlations to mimic city bus operations.
 
 Highlights of the generation logic:
-- Temporal patterns: time-of-day and day-of-week seasonality for traffic and demand.
-- Weather impact: precipitation and wind reduce speed and increase delays.
-- Network constraints: stop sequences, travel-time bounds, and headway consistency.
-- Passenger dynamics: boarding and alighting counts track stop types and occupancy.
-- Noise modeling: controlled random variation around base signals for realism.
+- Temporal patterns: time-of-day and day-of-week seasonality for traffic and demand
+- Weather impact: precipitation and wind reduce speed and increase delays
+- Network constraints: stop sequences, travel-time bounds, and headway consistency
+- Passenger dynamics: boarding and alighting counts track stop types and occupancy
+- Noise modeling: controlled random variation around base signals for realism
 
 ## Model Choices And Why
 
@@ -117,7 +201,7 @@ Both tasks use XGBoost regression with a shared preprocessing pipeline.
 Why XGBoost was selected:
 - strong performance on heterogeneous tabular data
 - handles nonlinear relationships and feature interactions well
-- robust under mixed numeric/categorical transformed inputs
+- robust under mixed numeric and categorical transformed inputs
 - works well with SHAP TreeExplainer for local explanations
 
 Training design choices:
@@ -211,15 +295,13 @@ The unified endpoint returns explanation summaries plus an operational advice se
 
 ## Runtime Confidence Design
 
-Confidence is estimated at inference time from:
+The backend includes an internal confidence estimate (see `PredictionService`) derived from:
 - weather severity penalty
 - traffic level penalty
 - headway pressure penalty
 
-Final confidence is clipped to [0.1, 1.0], then labeled as:
-- high: >= 0.8
-- medium: >= 0.6
-- low: < 0.6
+Final confidence is clipped to [0.1, 1.0]. The current unified API response does not include
+this score, but it can be exposed if needed.
 
 ## Frontend Experience
 
@@ -249,7 +331,7 @@ The default runtime is Docker Compose.
 
 Run from project root:
 
-	docker compose up --build
+		docker compose up --build
 
 Access:
 
@@ -259,7 +341,7 @@ Access:
 
 Stop:
 
-	docker compose down
+		docker compose down
 
 ### Optional: Local Development (without Compose)
 
@@ -268,35 +350,35 @@ Stop:
 1. Create and activate a Python environment.
 2. Install dependencies:
 
-	pip install -r server/requirements.txt
+		pip install -r server/requirements.txt
 
 3. Start API from the server directory:
 
-	uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+		uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 4. Open docs:
 
-	http://localhost:8000/api/docs
+		http://localhost:8000/api/docs
 
 #### Frontend
 
 1. Install dependencies:
 
-	cd app
-	npm install
+		cd app
+		npm install
 
 2. Start development server:
 
-	npm run dev
+		npm run dev
 
 ## Training Models Again
 
 To rerun training and regenerate artifacts:
 
-1. Go to server models directory.
+1. Go to the server models directory.
 2. Run:
 
-	python train_models.py
+		python train_models.py
 
 This updates:
 - artifacts/trained_models/*.joblib
