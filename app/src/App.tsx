@@ -58,12 +58,9 @@ function App() {
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-100 p-3 lg:p-4">
       <div className="mx-auto max-w-7xl h-full grid gap-3 lg:grid-cols-[320px_minmax(0,1fr)] lg:h-full">
 
-        {/* ── Sidebar ── */}
         <aside className="flex flex-col gap-3 lg:self-start lg:h-full lg:overflow-hidden">
 
-          {/* Header + form card */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm shrink-0 overflow-hidden">
-            {/* Colored top strip */}
             <div className="h-1 w-full" style={{ backgroundColor: lineColor, transition: "background-color 0.4s" }} />
             <div className="p-5">
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">
@@ -90,21 +87,51 @@ function App() {
             </div>
           </section>
 
-          {/* Prediction summary card */}
-          {result && (
-            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-1 lg:min-h-0 overflow-hidden">
-              <div className="h-1 w-full" style={{ backgroundColor: lineColor, transition: "background-color 0.4s" }} />
-              <div className="p-5 h-full">
+          {!result ? (
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-1 lg:min-h-0 overflow-hidden flex flex-col">
+              <div className="h-1 w-full bg-slate-200 shrink-0" />
+              <div className="p-5 flex-1 overflow-y-auto bg-slate-50/50">
+                <div className="mb-4">
+                  <h3 className="text-sm font-bold uppercase tracking-[0.1em] text-slate-400">
+                    How to use
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Follow these steps to get live predictions:
+                  </p>
+                </div>
+                
+                <ul className="space-y-4">
+                  <li className="flex gap-3">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-600">1</div>
+                    <p className="text-sm text-slate-600 pt-0.5">Select a <strong>bus line</strong> from the top menu.</p>
+                  </li>
+                  <li className="flex gap-3">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-600">2</div>
+                    <p className="text-sm text-slate-600 pt-0.5">Pick the specific <strong>boarding stop</strong> you are waiting at.</p>
+                  </li>
+                  <li className="flex gap-3">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-600">3</div>
+                    <p className="text-sm text-slate-600 pt-0.5">Click <strong>Check Bus Status</strong> to run the AI models.</p>
+                  </li>
+                  <li className="flex gap-3">
+                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-bold text-sky-600">4</div>
+                    <p className="text-sm text-slate-600 pt-0.5">View your tailored insights and next arrivals right here!</p>
+                  </li>
+                </ul>
+              </div>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm lg:flex-1 lg:min-h-0 overflow-hidden flex flex-col">
+              <div className="h-1 w-full shrink-0" style={{ backgroundColor: lineColor, transition: "background-color 0.4s" }} />
+              <div className="p-5 flex-1 overflow-y-auto h-full">
                 <PredictionCard result={result} />
               </div>
             </section>
           )}
         </aside>
 
-        {/* ── Main content ── */}
         <main className="flex flex-col gap-3 lg:min-h-0 lg:overflow-hidden">
 
-          {/* Live route overview card */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm shrink-0 overflow-hidden">
             <div className="h-1 w-full" style={{ backgroundColor: lineColor, transition: "background-color 0.4s" }} />
             <div className="px-4 pt-4 pb-4">
@@ -145,7 +172,6 @@ function App() {
             </div>
           </section>
 
-          {/* Map card */}
           <section className="min-h-[360px] lg:flex-1 lg:min-h-0 rounded-2xl overflow-hidden bg-white shadow-sm border border-slate-200">
             <MapComponent
               selectedLineId={selectedLineId}

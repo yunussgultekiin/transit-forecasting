@@ -88,13 +88,11 @@ type CardProps = {
 function Card({ label, value, sub, valueClass = "text-slate-800", icon: Icon, accent }: CardProps) {
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-100 bg-white px-3 py-3 shadow-sm transition-shadow hover:shadow-md">
-      {/* Colored top accent bar */}
       <div
         className="absolute inset-x-0 top-0 h-[3px]"
         style={{ backgroundColor: accent }}
       />
 
-      {/* Icon + label */}
       <div className="mt-0.5 flex items-center gap-1.5 mb-2">
         <div
           className="flex items-center justify-center rounded-md p-1"
@@ -107,7 +105,6 @@ function Card({ label, value, sub, valueClass = "text-slate-800", icon: Icon, ac
         </span>
       </div>
 
-      {/* Value */}
       <div className="flex items-baseline gap-1">
         <span className={`text-base font-bold leading-none ${valueClass}`}>{value}</span>
         {sub && (

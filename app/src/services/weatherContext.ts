@@ -33,7 +33,7 @@ const MONTHLY_TEMP_BASE = [1, 3, 8, 13, 18, 22, 26, 26, 21, 14, 7, 2];
 const MONTHLY_PRECIP_PROB = [0.25, 0.22, 0.28, 0.32, 0.30, 0.14, 0.06, 0.06, 0.12, 0.22, 0.28, 0.26];
 
 const buildGlobalWeatherProfile = (now: Date): FixedWeatherProfile => {
-  const month = now.getMonth(); // 0–11
+  const month = now.getMonth();
   const block = Math.floor(now.getHours() / 3);
   const dailyCycle = Math.sin(((now.getHours() - 7) / 24) * Math.PI * 2);
 

@@ -81,7 +81,7 @@ export function MapComponent({
           mapRef.current
             ?.getMap()
             .setPaintProperty("route-dashes", "line-dasharray", DASH_SEQ[step]);
-        } catch { /* layer may not be ready for 1-2 frames */ }
+        } catch {  }
         last = t;
       }
       id = requestAnimationFrame(tick);
@@ -135,11 +135,11 @@ export function MapComponent({
             >
               <div
                 style={{
-                  width: isActive ? 16 : 10,
-                  height: isActive ? 16 : 10,
+                  width: isActive ? 20 : 14,
+                  height: isActive ? 20 : 14,
                   borderRadius: "50%",
                   backgroundColor: isActive ? "white" : color,
-                  border: `${isActive ? 3 : 2}px solid ${isActive ? color : "white"}`,
+                  border: `${isActive ? 4 : 2.5}px solid ${isActive ? color : "white"}`,
                   boxShadow: isActive
                     ? `0 0 0 4px ${color}30, 0 2px 10px rgba(0,0,0,0.22)`
                     : "0 1px 4px rgba(0,0,0,0.18)",
