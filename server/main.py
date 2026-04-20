@@ -2,10 +2,12 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from routers import arrivalreg, crowdreg, predict
 from services.explanation_service import get_explanation_service
+from services.errors import ServiceError
 from services.prediction_service import get_prediction_service
 
 logger = logging.getLogger("uvicorn.error")
@@ -21,7 +23,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-
 app = FastAPI(
     title="Synapse Team: Case 2, Predictive Transit",
     description="API service for delay and crowd prediction with explainability.",
@@ -31,6 +32,10 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
+
+@app.exception_handler(ServiceError)
+def handle_service_error(request: Request, exc: ServiceError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 origins = [
     "http://localhost:5173",
@@ -51,7 +56,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 @app.get("/api/health", tags=["Health Check"])
 def health_check() -> dict[str, str]:
     return {
@@ -60,11 +64,9 @@ def health_check() -> dict[str, str]:
         "version": app.version,
     }
 
-
 app.include_router(arrivalreg.router, prefix="/api")
 app.include_router(crowdreg.router, prefix="/api")
 app.include_router(predict.router, prefix="/api")
-
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

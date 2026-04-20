@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException
 from models.inference import get_arrival_predictor
-from routers.schemas import ArrivalTimePredictionModelOutput, TransitPredictionFeatures
+from .schemas import ArrivalTimePredictionModelOutput, TransitPredictionFeatures
 from services import get_logger
-from routers.config import API_LOGGER_NAME
+from .config import ROUTER_LOGGER_NAME
 
 router = APIRouter(prefix="/arrival", tags=["arrival"])
-logger = get_logger(API_LOGGER_NAME)
+logger = get_logger(ROUTER_LOGGER_NAME)
 
 @router.post("/", response_model=ArrivalTimePredictionModelOutput)
 def predict_arrival(

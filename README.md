@@ -4,36 +4,22 @@ Predictive Transit system for Anadolu Hackathon 2026 (Case 2).
 
 This project predicts:
 - bus arrival delay (in minutes)
-- stop crowd level as passengers waiting
+- passengers waiting at a stop
+- crowding level (low / medium / high)
 
 It includes a FastAPI backend, a React frontend, trained model artifacts, and explainability outputs.
 
-## Checkpoint 1 Alignment
+## Solution Overview
 
-This repository is configured for Checkpoint 1 scope:
-- dual regression tasks (delay and crowd)
-- required metrics (MAE for delay, RMSE for crowd)
-- API output designed for operational decisions
-- explainability with top feature contributions
-- persisted prediction logs for auditability
-
-## What The Database Is Used For
-
-The SQLite database is used for prediction logging and audit trails.
-
-It stores each prediction request/response in `prediction_logs`, including:
-- request id and timestamp
-- stop and line context
-- predicted delay and predicted passengers waiting
-- live override values used at inference time
-- input snapshot and explanation output
-- response metadata (confidence and advice)
-
-Important: the database is not used as model training data or feature source at runtime. Features are built from the master preprocessed dataset file.
+Predictive Transit delivers a single operational view of expected delays, stop demand,
+and crowding risk. The backend converts user stop selections into a consistent feature
+vector, runs three trained pipelines, and returns a unified response that includes
+confidence, next-arrival slots, and a readable explanation summary. The frontend maps
+the prediction to a live route dashboard with actionable indicators.
 
 ## Architecture
 
-- Backend: FastAPI + SQLAlchemy + Pydantic
+- Backend: FastAPI + Pydantic
 - ML: scikit-learn Pipeline + XGBoost regressors + SHAP
 - Frontend: React + TypeScript + Vite + Tailwind + Leaflet
 - Artifacts: trained model files, JSON reports, and test prediction CSVs
@@ -43,6 +29,36 @@ Main API routes:
 - POST /api/arrival/
 - POST /api/crowd/
 - GET /api/health
+
+## Model Diagram
+
+```mermaid
+flowchart LR
+	A[User selects line + stop] --> B[FeatureBuilder]
+	B --> C[Preprocessing Pipeline]
+	C --> D1[Arrival Delay Model]
+	C --> D2[Crowd Estimation Model]
+	C --> D3[Crowding Level Model]
+	D1 --> E[Prediction Service]
+	D2 --> E
+	D3 --> E
+	C --> F[SHAP Explanation Service]
+	E --> G[Unified API Response]
+	F --> G
+	G --> H[React UI Cards + Map]
+```
+
+## Unified Prediction Flow
+
+1. The frontend submits `line_id`, `stop_id`, and `event_time` to `/api/predict`.
+2. `PredictionService` builds the full feature set from the master preprocessed data
+	and the live override inputs.
+3. Three pipelines run in parallel: arrival delay regression, crowd estimation
+	regression, and crowding level classification.
+4. `ExplanationService` generates SHAP-based summaries and a concise user-facing
+	explanation sentence.
+5. The API returns the prediction, confidence score, next-arrival slots, and an input
+	snapshot for traceability in the UI.
 
 ## Data And Feature Strategy
 
@@ -62,6 +78,37 @@ Feature groups include:
 - weather and road condition signals
 - passenger flow aggregates
 - engineered interactions (for example weather-speed and wind-precipitation)
+
+## Dataset Summary (Synthetic)
+
+The dataset simulates Sivas, Turkey bus operations in March 2025 and is used for
+both training and feature construction.
+
+Key files:
+- data/preprocessed/bus_stops.csv: static stop metadata (62 stops, 5 lines)
+- data/preprocessed/bus_trips.csv: per-trip context (13,440 trips)
+- data/preprocessed/stop_arrivals.csv: per-stop arrivals (primary targets)
+- data/preprocessed/passenger_flow.csv: aggregated stop crowd statistics
+- data/preprocessed/weather_observations.csv: weather readings and risk factors
+
+Key statistics:
+- Average arrival delay: 8.2 min
+- Stops delayed over 2 min: 66.3%
+- Average passengers waiting: 34.2
+- Max passengers at a stop: 180
+
+## Dummy Data Generation Logic
+
+The dataset is synthetic and was generated with data science principles in mind. The
+dummy values are not arbitrary; they follow realistic ranges, constraints, and
+correlations to mimic city bus operations.
+
+Highlights of the generation logic:
+- Temporal patterns: time-of-day and day-of-week seasonality for traffic and demand.
+- Weather impact: precipitation and wind reduce speed and increase delays.
+- Network constraints: stop sequences, travel-time bounds, and headway consistency.
+- Passenger dynamics: boarding and alighting counts track stop types and occupancy.
+- Noise modeling: controlled random variation around base signals for realism.
 
 ## Model Choices And Why
 
@@ -174,10 +221,18 @@ Final confidence is clipped to [0.1, 1.0], then labeled as:
 - medium: >= 0.6
 - low: < 0.6
 
+## Frontend Experience
+
+The UI is a single-page dashboard optimized for quick operational decisions:
+- Route and stop selection with live prediction refresh every 30 seconds
+- Info cards for delay, crowding, weather, traffic, and next bus ETA
+- Map visualization of the selected line and boarding stop
+- Prediction summary card sourced from the explanation service
+
 ## Project Structure
 
 - app: frontend dashboard
-- server: API, feature builder, model serving, explanation service, database layer
+- server: API, feature builder, model serving, explanation service
 - artifacts: trained model files and evaluation outputs
 - data: raw and processed inputs
 - notebooks: EDA and preprocessing notebooks
@@ -251,6 +306,5 @@ This updates:
 
 ## Notes
 
-- The service initializes database tables at startup.
-- The service also warms model and explanation components on startup.
+- The service warms model and explanation components on startup.
 - Legacy single-task endpoints are kept, but `/api/predict` is the main endpoint.

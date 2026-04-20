@@ -1,10 +1,7 @@
 from __future__ import annotations
-
 from datetime import datetime, timedelta
 from uuid import uuid4
-
 from fastapi import APIRouter, HTTPException
-
 from models.inference import (
     get_arrival_predictor,
     get_crowd_predictor,
@@ -14,31 +11,31 @@ from services.explanation_service import get_explanation_service
 from services.prediction_service import get_prediction_service
 from services import get_logger
 from models.config import (
-    ARRIVAL_TASK_NAME,
-    CROWD_TASK_NAME,
-    CROWDING_TASK_NAME,
+    ARRIVAL_TASK_ID,
+    CROWD_TASK_ID,
+    CROWDING_TASK_ID,
 )
-from routers.config import (
-    API_LOGGER_NAME,
+from .config import (
+    ROUTER_LOGGER_NAME,
     CLOCK_TIME_FORMAT,
-    CROWD_STATUS_MAP,
-    DELAY_STATUS_HIGH_THRESHOLD,
-    DELAY_STATUS_MODERATE_THRESHOLD,
-    ETA_LABEL_FORMAT,
-    ETA_LABEL_OFFSET_FORMAT,
-    EXPLANATION_TOP_N,
-    HEADWAY_PRESSURE_HIGH_GAP_MINUTES,
-    HEADWAY_PRESSURE_HIGH_THRESHOLD,
-    HEADWAY_PRESSURE_LOW_GAP_MINUTES,
-    HEADWAY_PRESSURE_MEDIUM_GAP_MINUTES,
-    HEADWAY_PRESSURE_MEDIUM_THRESHOLD,
-    NEXT_ARRIVAL_MIN_ETA_MINUTES,
+    CROWD_STATUS_LABELS,
+    DELAY_STATUS_THRESHOLD_HIGH,
+    DELAY_STATUS_THRESHOLD_MODERATE,
+    DEFAULT_EXPLANATION_TOP_N,
+    ETA_LABEL_OFFSET_TEMPLATE,
+    ETA_LABEL_TEMPLATE,
+    HEADWAY_PRESSURE_GAP_MINUTES_HIGH,
+    HEADWAY_PRESSURE_GAP_MINUTES_LOW,
+    HEADWAY_PRESSURE_GAP_MINUTES_MEDIUM,
+    HEADWAY_PRESSURE_THRESHOLD_HIGH,
+    HEADWAY_PRESSURE_THRESHOLD_MEDIUM,
+    MIN_NEXT_ARRIVAL_ETA_MINUTES,
     NEXT_ARRIVAL_SLOT_COUNT,
     OPERATIONAL_NOTE_ELEVATED,
     OPERATIONAL_NOTE_MODERATE,
     OPERATIONAL_NOTE_STABLE,
 )
-from routers.schemas import (
+from .schemas import (
     NextArrivalItem,
     PredictionMetadata,
     PredictionSummary,
@@ -49,7 +46,7 @@ from routers.schemas import (
 )
 
 router = APIRouter(prefix="/predict", tags=["predict"])
-logger = get_logger(API_LOGGER_NAME)
+logger = get_logger(ROUTER_LOGGER_NAME)
 
 
 @router.post("", response_model=UnifiedPredictionResponse)
@@ -88,7 +85,7 @@ def predict(
             predicted_delay_min=predicted_delay_min,
             predicted_passengers_waiting=predicted_passengers_waiting,
             predicted_crowding_level=predicted_crowding_level,
-            top_n=EXPLANATION_TOP_N,
+            top_n=DEFAULT_EXPLANATION_TOP_N,
         )
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -100,9 +97,9 @@ def predict(
     metadata = PredictionMetadata(
         timestamp=now,
         request_id=request_id,
-        arrival_model_name=ARRIVAL_TASK_NAME,
-        crowd_model_name=CROWD_TASK_NAME,
-        crowding_model_name=CROWDING_TASK_NAME,
+        arrival_model_name=ARRIVAL_TASK_ID,
+        crowd_model_name=CROWD_TASK_ID,
+        crowding_model_name=CROWDING_TASK_ID,
         advice=_build_concise_advice(
             predicted_delay_min=predicted_delay_min,
             predicted_passengers_waiting=predicted_passengers_waiting,
@@ -145,14 +142,14 @@ def _build_next_arrivals(
     minutes_to_next_bus: float,
     headway_pressure: float,
 ) -> list[NextArrivalItem]:
-    first_eta = max(NEXT_ARRIVAL_MIN_ETA_MINUTES, int(round(minutes_to_next_bus)))
+    first_eta = max(MIN_NEXT_ARRIVAL_ETA_MINUTES, int(round(minutes_to_next_bus)))
 
-    if headway_pressure >= HEADWAY_PRESSURE_HIGH_THRESHOLD:
-        gap_minutes = HEADWAY_PRESSURE_HIGH_GAP_MINUTES
-    elif headway_pressure >= HEADWAY_PRESSURE_MEDIUM_THRESHOLD:
-        gap_minutes = HEADWAY_PRESSURE_MEDIUM_GAP_MINUTES
+    if headway_pressure >= HEADWAY_PRESSURE_THRESHOLD_HIGH:
+        gap_minutes = HEADWAY_PRESSURE_GAP_MINUTES_HIGH
+    elif headway_pressure >= HEADWAY_PRESSURE_THRESHOLD_MEDIUM:
+        gap_minutes = HEADWAY_PRESSURE_GAP_MINUTES_MEDIUM
     else:
-        gap_minutes = HEADWAY_PRESSURE_LOW_GAP_MINUTES
+        gap_minutes = HEADWAY_PRESSURE_GAP_MINUTES_LOW
 
     arrivals: list[NextArrivalItem] = []
     for slot in range(NEXT_ARRIVAL_SLOT_COUNT):
@@ -162,9 +159,9 @@ def _build_next_arrivals(
             NextArrivalItem(
                 clock_label=clock_time.strftime(CLOCK_TIME_FORMAT),
                 eta_label=(
-                    ETA_LABEL_FORMAT.format(eta=eta_minutes)
+                    ETA_LABEL_TEMPLATE.format(eta=eta_minutes)
                     if slot == 0
-                    else ETA_LABEL_OFFSET_FORMAT.format(eta=eta_minutes)
+                    else ETA_LABEL_OFFSET_TEMPLATE.format(eta=eta_minutes)
                 ),
             )
         )
@@ -222,13 +219,13 @@ def _build_prediction_summary(
 ) -> PredictionSummary:
     delay_status = (
         "high"
-        if predicted_delay_min >= DELAY_STATUS_HIGH_THRESHOLD
+        if predicted_delay_min >= DELAY_STATUS_THRESHOLD_HIGH
         else "moderate"
-        if predicted_delay_min >= DELAY_STATUS_MODERATE_THRESHOLD
+        if predicted_delay_min >= DELAY_STATUS_THRESHOLD_MODERATE
         else "stable"
     )
 
-    crowd_status = CROWD_STATUS_MAP.get(predicted_crowding_level, "moderate")
+    crowd_status = CROWD_STATUS_LABELS.get(predicted_crowding_level, "moderate")
 
     if delay_status == "high" or crowd_status == "heavy":
         note = OPERATIONAL_NOTE_ELEVATED

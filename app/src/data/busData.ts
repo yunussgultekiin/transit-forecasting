@@ -29,16 +29,24 @@ export const getLineColor = (id: string) => {
   return lineColors[index] ?? lineColors[0];
 };
 
+// Scale factor keeps all routes within the Sivas urban boundary (~3 km radius).
+// L05 (longest, 16 stops) totals ~5.8 km after scaling — well inside the city.
+const SCALE = 0.32;
+
 const DISTANCE_PROFILES_KM: Record<string, number[]> = {
-  L01: [0.926, 0.367, 1.103, 1.502, 0.771, 1.705, 1.472, 1.254, 0.449, 0.986, 1.279, 1.423, 1.206, 0.415],
-  L02: [0.164, 0.216, 1.024, 1.423, 1.469, 0.837, 1.201, 0.622, 1.119, 1.369, 1.68],
-  L03: [0.762, 0.994, 1.696, 1.256, 1.47, 1.029, 1.154, 1.919, 1.131],
-  L04: [0.182, 1.254, 1.154, 1.171, 0.953, 0.414, 1.336, 0.293, 0.111, 1.469, 1.303, 1.156],
-  L05: [0.255, 0.787, 1.035, 1.101, 1.257, 1.023, 1.226, 1.869, 0.595, 1.237, 1.246, 1.576, 0.792, 1.265, 1.872, 0.618],
+  L01: [1.1, 1.0, 1.2, 1.1, 1.3, 1.0, 1.2, 1.1, 1.0, 1.3, 1.1, 1.2, 1.0, 1.1],
+  L02: [1.1, 1.0, 1.2, 1.3, 1.1, 1.0, 1.2, 1.1, 1.3, 1.0, 1.2],
+  L03: [1.1, 1.2, 1.0, 1.3, 1.1, 1.2, 1.0, 1.3, 1.1],
+  L04: [1.0, 1.2, 1.1, 1.3, 1.1, 1.0, 1.2, 1.1, 1.3, 1.0, 1.2, 1.1],
+  L05: [1.0, 1.1, 1.2, 1.1, 1.3, 1.0, 1.1, 1.2, 1.1, 1.3, 1.0, 1.2, 1.1, 1.3, 1.0, 1.2],
 };
 
 const KM_TO_DEGREE_LAT = 1 / 111;
 
+/**
+ * Builds stops centred on SIVAS_CENTER so every route passes through the city core.
+ * The SCALE factor keeps all routes within the urban boundary (no lake crossings).
+ */
 const buildApproximateRouteStops = (
   lineId: string,
   distancesKm: number[],
@@ -49,27 +57,32 @@ const buildApproximateRouteStops = (
   const centerLat = SIVAS_CENTER.lat;
   const centerLng = SIVAS_CENTER.lng;
 
-  let cumulativeKm = 0;
+  const scaledDistances = distancesKm.map((d) => d * SCALE);
+  const totalKm = scaledDistances.reduce((a, b) => a + b, 0);
 
-  return distancesKm.map((distanceFromPrevKm, index) => {
-    cumulativeKm += Math.max(distanceFromPrevKm, 0.12);
+  // Start so the midpoint of the route lands exactly on city centre
+  let cumulativeKm = -(totalKm / 2);
 
-    const progress = distancesKm.length === 1 ? 0 : index / (distancesKm.length - 1);
-    const waveKm = Math.sin(progress * Math.PI * 1.35 + lineIndex * 0.6) * (0.25 + lineIndex * 0.03);
-    const alongKm = cumulativeKm * 0.82;
+  return scaledDistances.map((distanceFromPrevKm, index) => {
+    if (index > 0) cumulativeKm += distanceFromPrevKm;
+
+    const progress =
+      scaledDistances.length === 1 ? 0 : index / (scaledDistances.length - 1);
+
+    // Subtle lateral wave — proportionally smaller after scaling
+    const waveKm =
+      Math.sin(progress * Math.PI * 1.2 + lineIndex * 0.55) *
+      (0.06 + lineIndex * 0.01);
 
     const northKm =
-      alongKm * Math.cos(angle) +
-      waveKm * Math.cos(normalAngle) +
-      Math.sin(progress * Math.PI) * 0.08;
-
+      cumulativeKm * Math.cos(angle) + waveKm * Math.cos(normalAngle);
     const eastKm =
-      alongKm * Math.sin(angle) +
-      waveKm * Math.sin(normalAngle) +
-      Math.cos(progress * Math.PI * 1.2) * 0.05;
+      cumulativeKm * Math.sin(angle) + waveKm * Math.sin(normalAngle);
 
     const lat = centerLat + northKm * KM_TO_DEGREE_LAT;
-    const lng = centerLng + eastKm * (KM_TO_DEGREE_LAT / Math.cos((centerLat * Math.PI) / 180));
+    const lng =
+      centerLng +
+      eastKm * (KM_TO_DEGREE_LAT / Math.cos((centerLat * Math.PI) / 180));
 
     return {
       id: `STP-${lineId}-${String(index + 1).padStart(2, "0")}`,

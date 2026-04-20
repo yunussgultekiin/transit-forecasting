@@ -5,7 +5,7 @@ from math import cos, log, pi, sin
 from pathlib import Path
 from typing import Any
 import pandas as pd
-from fastapi import HTTPException
+from .errors import ResourceNotFoundError, ServiceUnavailableError
 from routers.schemas import PredictionInputSnapshot, TransitPredictionFeatures, UserStopInput
 
 @dataclass(slots=True)
@@ -47,14 +47,13 @@ class FeatureBuilder:
             return self._master_df
 
         if not self._config.master_data_path.exists():
-            raise HTTPException(
-                status_code=503,
-                detail=f"Master dataset not found: {self._config.master_data_path}",
+            raise ServiceUnavailableError(
+                f"Master dataset not found: {self._config.master_data_path}"
             )
 
         frame = pd.read_csv(self._config.master_data_path)
         if frame.empty:
-            raise HTTPException(status_code=503, detail="Master dataset is empty.")
+            raise ServiceUnavailableError("Master dataset is empty.")
 
         for column in ("date", "planned_arrival"):
             if column in frame.columns:
@@ -71,9 +70,8 @@ class FeatureBuilder:
             filtered = filtered[filtered["line_id"] == request.line_id].copy()
 
         if filtered.empty:
-            raise HTTPException(
-                status_code=404,
-                detail=f"No historical context found for stop_id={request.stop_id}",
+            raise ResourceNotFoundError(
+                f"No historical context found for stop_id={request.stop_id}"
             )
 
         if {"hour_of_day", "day_of_week"}.issubset(filtered.columns):

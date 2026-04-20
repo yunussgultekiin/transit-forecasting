@@ -4,29 +4,29 @@ from pathlib import Path
 from typing import Any, Literal
 from logging_config import BACKEND_LOGGER_NAME
 
-ARTIFACTS_DIRNAME = "artifacts"
-TRAINED_MODELS_DIRNAME = "trained_models"
-PREDICTIONS_DIRNAME = "predictions"
-PROCESSED_DATA_RELATIVE_PATH = Path("data") / "raw" / "master_preprocessed.csv"
-TRAINING_SUMMARY_FILENAME = "training_summary.json"
-ARRIVAL_TASK_NAME = "arrival_delay_model"
-CROWD_TASK_NAME = "crowd_estimation_model"
-CROWDING_TASK_NAME = "crowding_level_model"
-ARRIVAL_MODEL_NAME = "gradient_boosting_arrival_regressor"
-CROWD_MODEL_NAME = "xgboost_crowd_estimation_regressor"
-CROWDING_MODEL_NAME = "logistic_regression_crowding_level_classifier"
-ARRIVAL_TARGET_COLUMN = "delay_min"
-CROWD_TARGET_COLUMN = "passengers_waiting"
-CROWDING_TARGET_COLUMN = "crowding_level"
-ARRIVAL_SCORING = "r2"
-CROWD_SCORING = "neg_root_mean_squared_error"
-CROWDING_SCORING = "f1_weighted"
-ARRIVAL_MODEL_ENV_KEY = "PT_ARRIVAL_MODEL_PATH"
-CROWD_MODEL_ENV_KEY = "PT_CROWD_MODEL_PATH"
-CROWDING_MODEL_ENV_KEY = "PT_CROWDING_MODEL_PATH"
-ARRIVAL_MODEL_FILENAME = "arrival_delay_model.joblib"
-CROWD_MODEL_FILENAME = "crowd_estimation_model.joblib"
-CROWDING_MODEL_FILENAME = "crowding_level_model.joblib"
+ARTIFACTS_DIR_NAME = "artifacts"
+TRAINED_MODELS_DIR_NAME = "trained_models"
+PREDICTIONS_DIR_NAME = "predictions"
+MASTER_PREPROCESSED_DATA_RELATIVE_PATH = Path("data") / "raw" / "master_preprocessed.csv"
+TRAINING_SUMMARY_FILE_NAME = "training_summary.json"
+ARRIVAL_TASK_ID = "arrival_delay_model"
+CROWD_TASK_ID = "crowd_estimation_model"
+CROWDING_TASK_ID = "crowding_level_model"
+ARRIVAL_MODEL_ID = "gradient_boosting_arrival_regressor"
+CROWD_MODEL_ID = "xgboost_crowd_estimation_regressor"
+CROWDING_MODEL_ID = "logistic_regression_crowding_level_classifier"
+ARRIVAL_TARGET_FIELD = "delay_min"
+CROWD_TARGET_FIELD = "passengers_waiting"
+CROWDING_TARGET_FIELD = "crowding_level"
+ARRIVAL_SCORE_METRIC = "r2"
+CROWD_SCORE_METRIC = "neg_root_mean_squared_error"
+CROWDING_SCORE_METRIC = "f1_weighted"
+ARRIVAL_MODEL_PATH_ENV_VAR = "PT_ARRIVAL_MODEL_PATH"
+CROWD_MODEL_PATH_ENV_VAR = "PT_CROWD_MODEL_PATH"
+CROWDING_MODEL_PATH_ENV_VAR = "PT_CROWDING_MODEL_PATH"
+ARRIVAL_MODEL_FILE_NAME = "arrival_delay_model.joblib"
+CROWD_MODEL_FILE_NAME = "crowd_estimation_model.joblib"
+CROWDING_MODEL_FILE_NAME = "crowding_level_model.joblib"
 
 COMMON_EXCLUDED_COLUMNS = [
     "observation_id",
@@ -166,7 +166,7 @@ class ProjectPaths:
         return self.predictions_dir / f"{task_name}_predictions.csv"
 
     def get_summary_output_path(self) -> Path:
-        return self.artifacts_dir / TRAINING_SUMMARY_FILENAME
+        return self.artifacts_dir / TRAINING_SUMMARY_FILE_NAME
 
 
 @dataclass(slots=True)
@@ -194,38 +194,40 @@ class ModelTaskConfig:
     custom_param_distributions: dict[str, list[Any]] | None = None
 
 def build_project_paths(project_root: Path | None = None) -> ProjectPaths:
-    resolved_project_root = project_root or Path(__file__).resolve().parents[2]
-    artifacts_dir = resolved_project_root / ARTIFACTS_DIRNAME
+    from runtime_config import resolve_project_root
+
+    resolved_project_root = resolve_project_root(project_root)
+    artifacts_dir = resolved_project_root / ARTIFACTS_DIR_NAME
 
     return ProjectPaths(
         project_root=resolved_project_root,
-        processed_data_path=resolved_project_root / PROCESSED_DATA_RELATIVE_PATH,
+        processed_data_path=resolved_project_root / MASTER_PREPROCESSED_DATA_RELATIVE_PATH,
         artifacts_dir=artifacts_dir,
-        trained_models_dir=artifacts_dir / TRAINED_MODELS_DIRNAME,
-        predictions_dir=artifacts_dir / PREDICTIONS_DIRNAME,
+        trained_models_dir=artifacts_dir / TRAINED_MODELS_DIR_NAME,
+        predictions_dir=artifacts_dir / PREDICTIONS_DIR_NAME,
     )
 
 def build_default_task_configs() -> list[ModelTaskConfig]:
     return [
         ModelTaskConfig(
-            task_name=ARRIVAL_TASK_NAME,
-            model_name=ARRIVAL_MODEL_NAME,
-            target_column=ARRIVAL_TARGET_COLUMN,
-            scoring=ARRIVAL_SCORING,
+            task_name=ARRIVAL_TASK_ID,
+            model_name=ARRIVAL_MODEL_ID,
+            target_column=ARRIVAL_TARGET_FIELD,
+            scoring=ARRIVAL_SCORE_METRIC,
             excluded_columns=ARRIVAL_EXCLUDED_COLUMNS,
         ),
         ModelTaskConfig(
-            task_name=CROWD_TASK_NAME,
-            model_name=CROWD_MODEL_NAME,
-            target_column=CROWD_TARGET_COLUMN,
-            scoring=CROWD_SCORING,
+            task_name=CROWD_TASK_ID,
+            model_name=CROWD_MODEL_ID,
+            target_column=CROWD_TARGET_FIELD,
+            scoring=CROWD_SCORE_METRIC,
             excluded_columns=CROWD_EXCLUDED_COLUMNS,
         ),
         ModelTaskConfig(
-            task_name=CROWDING_TASK_NAME,
-            model_name=CROWDING_MODEL_NAME,
-            target_column=CROWDING_TARGET_COLUMN,
-            scoring=CROWDING_SCORING,
+            task_name=CROWDING_TASK_ID,
+            model_name=CROWDING_MODEL_ID,
+            target_column=CROWDING_TARGET_FIELD,
+            scoring=CROWDING_SCORE_METRIC,
             task_type="classification",
             excluded_columns=CROWDING_EXCLUDED_COLUMNS,
             custom_param_distributions={"model__C": [0.01, 0.1, 1.0, 10.0]},

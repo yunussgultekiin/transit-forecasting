@@ -3,11 +3,11 @@ from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .config import (
-    SIVAS_LAT_MAX,
-    SIVAS_LAT_MIN,
-    SIVAS_LON_MAX,
-    SIVAS_LON_MIN,
-    VALID_LINE_IDS,
+    SIVAS_LATITUDE_MAX,
+    SIVAS_LATITUDE_MIN,
+    SIVAS_LONGITUDE_MAX,
+    SIVAS_LONGITUDE_MIN,
+    SUPPORTED_LINE_IDS,
 )
 
 def to_camel(value: str) -> str:
@@ -20,7 +20,6 @@ class APIModel(BaseModel):
         alias_generator=to_camel,
         extra="forbid",
     )
-
 
 class LiveOverrides(APIModel):
     departure_delay_min: float | None = None
@@ -36,7 +35,6 @@ class LiveOverrides(APIModel):
     humidity_pct: float | None = None
     weather_condition: str | None = None
     weather_severity: float | None = None
-
 
 class UserStopInput(APIModel):
     line_id: str | None = None
@@ -131,8 +129,8 @@ class TransitPredictionFeatures(APIModel):
     ]
 
     stop_sequence: int = Field(ge=1)
-    latitude: float = Field(ge=SIVAS_LAT_MIN, le=SIVAS_LAT_MAX)
-    longitude: float = Field(ge=SIVAS_LON_MIN, le=SIVAS_LON_MAX)
+    latitude: float = Field(ge=SIVAS_LATITUDE_MIN, le=SIVAS_LATITUDE_MAX)
+    longitude: float = Field(ge=SIVAS_LONGITUDE_MIN, le=SIVAS_LONGITUDE_MAX)
     distance_from_prev_km: float = Field(ge=0)
     is_terminal: int = Field(ge=0, le=1)
     is_transfer_hub: int = Field(ge=0, le=1)
@@ -207,8 +205,8 @@ class TransitPredictionFeatures(APIModel):
     @field_validator("line_id")
     @classmethod
     def validate_line_id(cls, value: str) -> str:
-        if value not in VALID_LINE_IDS:
-            raise ValueError(f"line_id must be one of {VALID_LINE_IDS}, got '{value}'")
+        if value not in SUPPORTED_LINE_IDS:
+            raise ValueError(f"line_id must be one of {SUPPORTED_LINE_IDS}, got '{value}'")
         return value
 
     @field_validator("stop_id")
@@ -272,7 +270,6 @@ class PassengersWaitingPredictionModelOutput(APIModel):
     predicted_passengers_waiting: float = Field(ge=0)
     predicted_crowding_level: Literal["low", "medium", "high"]
 
-
 class FeatureAttribution(APIModel):
     feature_key: str
     feature_label: str
@@ -280,13 +277,11 @@ class FeatureAttribution(APIModel):
     direction: Literal["increases", "decreases", "neutral"]
     value: float | str | None = None
 
-
 class ExplanationDriver(APIModel):
     label: str
     effect: Literal["higher", "lower", "neutral"]
     reason: str
     value: float | str | None = None
-
 
 class TaskExplanationSummary(APIModel):
     model_name: str
@@ -295,7 +290,6 @@ class TaskExplanationSummary(APIModel):
     summary: str
     key_drivers: list[ExplanationDriver]
 
-
 class PredictionMetadata(APIModel):
     timestamp: datetime
     request_id: str
@@ -303,7 +297,6 @@ class PredictionMetadata(APIModel):
     crowd_model_name: str
     crowding_model_name: str
     advice: str
-
 
 class PredictionInputSnapshot(APIModel):
     line_id: str
@@ -318,17 +311,14 @@ class PredictionInputSnapshot(APIModel):
     minutes_to_next_bus: float
     avg_occupancy_pct: float
 
-
 class PredictionSummary(APIModel):
     delay_status: Literal["stable", "moderate", "high"]
     crowd_status: Literal["light", "moderate", "heavy"]
     operational_note: str
 
-
 class NextArrivalItem(APIModel):
     clock_label: str
     eta_label: str
-
 
 class UnifiedPredictionResponse(APIModel):
     predicted_delay_min: float

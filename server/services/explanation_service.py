@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -17,27 +16,28 @@ from routers.schemas import (
     TaskExplanationSummary,
     TransitPredictionFeatures,
 )
-from services import get_logger
-from services.config import (
-    CATEGORICAL_PREFIXES,
-    EXPLANATION_LOGGER_NAME,
-    EXPLANATION_TOP_N_DEFAULT,
-    FEATURE_LABELS,
-    HIDDEN_FEATURE_KEYS,
+from . import get_logger
+from .config import (
+    CATEGORICAL_FEATURE_PREFIXES,
+    DEFAULT_EXPLANATION_TOP_N,
+    EXPLANATION_LOGGER_ID,
+    FEATURE_LABEL_MAP,
+    HIDDEN_FEATURE_NAMES,
 )
 from models.config import (
-    ARRIVAL_MODEL_ENV_KEY,
-    ARRIVAL_MODEL_FILENAME,
-    ARRIVAL_TASK_NAME,
-    ARTIFACTS_DIRNAME,
-    CROWD_MODEL_ENV_KEY,
-    CROWD_MODEL_FILENAME,
-    CROWD_TASK_NAME,
-    CROWDING_MODEL_ENV_KEY,
-    CROWDING_MODEL_FILENAME,
-    CROWDING_TASK_NAME,
-    TRAINED_MODELS_DIRNAME,
+    ARRIVAL_MODEL_FILE_NAME,
+    ARRIVAL_MODEL_PATH_ENV_VAR,
+    ARRIVAL_TASK_ID,
+    ARTIFACTS_DIR_NAME,
+    CROWD_MODEL_FILE_NAME,
+    CROWD_MODEL_PATH_ENV_VAR,
+    CROWD_TASK_ID,
+    CROWDING_MODEL_FILE_NAME,
+    CROWDING_MODEL_PATH_ENV_VAR,
+    CROWDING_TASK_ID,
+    TRAINED_MODELS_DIR_NAME,
 )
+from runtime_config import resolve_env_path, resolve_project_root
 
 
 @dataclass(slots=True)
@@ -73,17 +73,17 @@ class _TaskSummaryDraft:
 
 class ExplanationService:
     def __init__(self, config: ExplanationServiceConfig) -> None:
-        self._logger = get_logger(EXPLANATION_LOGGER_NAME)
+        self._logger = get_logger(EXPLANATION_LOGGER_ID)
         self._arrival = self._build_task_explainer(
-            model_name=ARRIVAL_TASK_NAME,
+            model_name=ARRIVAL_TASK_ID,
             model_path=config.arrival_model_path,
         )
         self._crowd = self._build_task_explainer(
-            model_name=CROWD_TASK_NAME,
+            model_name=CROWD_TASK_ID,
             model_path=config.crowd_model_path,
         )
         self._crowding = self._build_task_explainer(
-            model_name=CROWDING_TASK_NAME,
+            model_name=CROWDING_TASK_ID,
             model_path=config.crowding_model_path,
         )
         self._logger.info("Explanation service initialized.")
@@ -94,7 +94,7 @@ class ExplanationService:
         predicted_delay_min: float,
         predicted_passengers_waiting: float,
         predicted_crowding_level: str,
-        top_n: int = EXPLANATION_TOP_N_DEFAULT,
+        top_n: int = DEFAULT_EXPLANATION_TOP_N,
     ) -> list[TaskExplanationSummary]:
         payload = features.model_dump()
         self._logger.info("Generating SHAP summaries with top_n=%d", top_n)
@@ -398,7 +398,7 @@ class ExplanationService:
         if raw_feature_name in seen_feature_keys:
             return True
 
-        if raw_feature_name in HIDDEN_FEATURE_KEYS:
+        if raw_feature_name in HIDDEN_FEATURE_NAMES:
             return True
 
         if transformed_name.startswith("categorical__") and transformed_value < 0.5:
@@ -414,7 +414,7 @@ class ExplanationService:
         if transformed_name.startswith("categorical__"):
             name = transformed_name.replace("categorical__", "", 1)
 
-            for prefix in CATEGORICAL_PREFIXES:
+            for prefix in CATEGORICAL_FEATURE_PREFIXES:
                 if name.startswith(prefix):
                     return prefix[:-1]
 
@@ -424,7 +424,7 @@ class ExplanationService:
 
     @staticmethod
     def _humanize_feature_name(raw_feature_name: str) -> str:
-        return FEATURE_LABELS.get(raw_feature_name, raw_feature_name.replace("_", " ").title())
+        return FEATURE_LABEL_MAP.get(raw_feature_name, raw_feature_name.replace("_", " ").title())
 
     @staticmethod
     def _format_feature_value(raw_value: Any) -> float | str | None:
@@ -507,32 +507,21 @@ class ExplanationService:
         return str(value).replace("_", " ").lower()
 
 
-def _default_project_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def _resolve_path(env_key: str, fallback: Path) -> Path:
-    raw = os.getenv(env_key)
-    if not raw:
-        return fallback
-    return Path(raw).expanduser().resolve()
-
-
 @lru_cache(maxsize=1)
 def get_explanation_service() -> ExplanationService:
-    root = _default_project_root()
+    root = resolve_project_root()
     config = ExplanationServiceConfig(
-        arrival_model_path=_resolve_path(
-            ARRIVAL_MODEL_ENV_KEY,
-            root / ARTIFACTS_DIRNAME / TRAINED_MODELS_DIRNAME / ARRIVAL_MODEL_FILENAME,
+        arrival_model_path=resolve_env_path(
+            ARRIVAL_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / ARRIVAL_MODEL_FILE_NAME,
         ),
-        crowd_model_path=_resolve_path(
-            CROWD_MODEL_ENV_KEY,
-            root / ARTIFACTS_DIRNAME / TRAINED_MODELS_DIRNAME / CROWD_MODEL_FILENAME,
+        crowd_model_path=resolve_env_path(
+            CROWD_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / CROWD_MODEL_FILE_NAME,
         ),
-        crowding_model_path=_resolve_path(
-            CROWDING_MODEL_ENV_KEY,
-            root / ARTIFACTS_DIRNAME / TRAINED_MODELS_DIRNAME / CROWDING_MODEL_FILENAME,
+        crowding_model_path=resolve_env_path(
+            CROWDING_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / CROWDING_MODEL_FILE_NAME,
         ),
     )
     return ExplanationService(config=config)

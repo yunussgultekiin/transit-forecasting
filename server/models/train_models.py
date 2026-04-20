@@ -1,11 +1,11 @@
 from __future__ import annotations
-from models.config import (
+from .config import (
     DEFAULT_TRAINING_CONFIG,
     TRAINING_LOGGER_NAME,
     build_default_task_configs,
     build_project_paths,
 )
-from models.pipeline import MultiTargetTrainingRunner
+from .pipeline import MultiTargetTrainingRunner
 from services import get_logger
 
 def main() -> None:

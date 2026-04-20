@@ -1,18 +1,16 @@
 from __future__ import annotations
-
 from logging_config import BACKEND_LOGGER_NAME
 
-EXPLANATION_LOGGER_NAME = BACKEND_LOGGER_NAME
-EXPLANATION_TOP_N_DEFAULT = 10
-EXPLANATION_UI_FEATURE_LIMIT = 3
+EXPLANATION_LOGGER_ID = BACKEND_LOGGER_NAME
+DEFAULT_EXPLANATION_TOP_N = 10
+MAX_UI_FEATURE_COUNT = 3
+DELAY_HIGH_THRESHOLD_MINUTES = 8.0
+DELAY_MODERATE_THRESHOLD_MINUTES = 4.0
+WAITING_DEMAND_HIGH_THRESHOLD_COUNT = 30.0
+WAITING_DEMAND_MODERATE_THRESHOLD_COUNT = 15.0
+MASTER_DATA_PATH_ENV_VAR = "PT_MASTER_DATA_PATH"
 
-DELAY_LEVEL_HIGH_THRESHOLD = 8.0
-DELAY_LEVEL_MODERATE_THRESHOLD = 4.0
-
-WAITING_DEMAND_HIGH_THRESHOLD = 30.0
-WAITING_DEMAND_MODERATE_THRESHOLD = 15.0
-
-CATEGORICAL_PREFIXES = [
+CATEGORICAL_FEATURE_PREFIXES = [
     "line_id_",
     "stop_id_",
     "stop_type_",
@@ -25,7 +23,7 @@ CATEGORICAL_PREFIXES = [
     "pf_crowding_level_",
 ]
 
-FEATURE_LABELS: dict[str, str] = {
+FEATURE_LABEL_MAP: dict[str, str] = {
     "line_id": "Line",
     "stop_id": "Stop",
     "stop_type": "Stop type",
@@ -40,7 +38,7 @@ FEATURE_LABELS: dict[str, str] = {
     "precipitation_mm": "Precipitation",
 }
 
-HIDDEN_FEATURE_KEYS = {
+HIDDEN_FEATURE_NAMES = {
     "hour_sin",
     "hour_cos",
     "headway_log",
@@ -49,12 +47,12 @@ HIDDEN_FEATURE_KEYS = {
     "demand_pressure_index",
 }
 
-UI_EXCLUDED_FEATURE_KEYS = {
+UI_EXCLUDED_FEATURE_NAMES = {
     "line_id",
     "stop_id",
 }
 
-TASK_UI_PRIORITY: dict[str, list[str]] = {
+TASK_UI_FEATURE_PRIORITY: dict[str, list[str]] = {
     "arrival_delay_model": [
         "traffic_level",
         "weather_condition",

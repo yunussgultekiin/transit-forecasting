@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException
 from models.inference import get_crowd_predictor, get_crowding_predictor
-from routers.schemas import PassengersWaitingPredictionModelOutput, TransitPredictionFeatures
+from .schemas import PassengersWaitingPredictionModelOutput, TransitPredictionFeatures
 from services import get_logger
-from routers.config import API_LOGGER_NAME
+from .config import ROUTER_LOGGER_NAME
 
 router = APIRouter(prefix="/crowd", tags=["crowd"])
-logger = get_logger(API_LOGGER_NAME)
+logger = get_logger(ROUTER_LOGGER_NAME)
 
 @router.post("/", response_model=PassengersWaitingPredictionModelOutput)
 def predict_crowd(

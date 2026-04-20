@@ -1,15 +1,27 @@
 from __future__ import annotations
-import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 import joblib
 import pandas as pd
-from fastapi import HTTPException
 from sklearn.pipeline import Pipeline
 from routers.schemas import TransitPredictionFeatures, UserStopInput
-from services.feature_builder import FeatureBuilder, FeatureBuilderConfig
+from runtime_config import resolve_env_path, resolve_project_root
+from .feature_builder import FeatureBuilder, FeatureBuilderConfig
+from .errors import ContractMismatchError
+from .config import MASTER_DATA_PATH_ENV_VAR
+from models.config import (
+    ARRIVAL_MODEL_FILE_NAME,
+    ARRIVAL_MODEL_PATH_ENV_VAR,
+    ARTIFACTS_DIR_NAME,
+    CROWD_MODEL_FILE_NAME,
+    CROWD_MODEL_PATH_ENV_VAR,
+    CROWDING_MODEL_FILE_NAME,
+    CROWDING_MODEL_PATH_ENV_VAR,
+    MASTER_PREPROCESSED_DATA_RELATIVE_PATH,
+    TRAINED_MODELS_DIR_NAME,
+)
 
 @dataclass(slots=True)
 class LoadedModel:
@@ -79,12 +91,9 @@ class PredictionService:
     def _build_model_frame(self, payload: dict[str, Any], model: LoadedModel) -> pd.DataFrame:
         missing = [feature for feature in model.required_features if feature not in payload]
         if missing:
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    f"Backend feature contract is incompatible with {model.name}. "
-                    f"Missing features: {missing}"
-                ),
+            raise ContractMismatchError(
+                "Backend feature contract is incompatible with "
+                f"{model.name}. Missing features: {missing}"
             )
         return pd.DataFrame([payload])[model.required_features]
 
@@ -144,37 +153,25 @@ class PredictionService:
         confidence = 1.0 - (weather_penalty + traffic_penalty + headway_penalty)
         return round(max(0.1, min(1.0, confidence)), 3)
 
-
-def _default_project_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def _resolve_path(env_key: str, fallback: Path) -> Path:
-    raw_value = os.getenv(env_key)
-    if not raw_value:
-        return fallback
-    return Path(raw_value).expanduser().resolve()
-
-
 @lru_cache(maxsize=1)
 def get_prediction_service() -> PredictionService:
-    root = _default_project_root()
+    root = resolve_project_root()
     config = PredictionServiceConfig(
-        master_data_path=_resolve_path(
-            "PT_MASTER_DATA_PATH",
-            root / "data" / "raw" / "master_preprocessed.csv"
+        master_data_path=resolve_env_path(
+            MASTER_DATA_PATH_ENV_VAR,
+            root / MASTER_PREPROCESSED_DATA_RELATIVE_PATH,
         ),
-        arrival_model_path=_resolve_path(
-            "PT_ARRIVAL_MODEL_PATH",
-            root / "artifacts" / "trained_models" / "arrival_delay_model.joblib"
+        arrival_model_path=resolve_env_path(
+            ARRIVAL_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / ARRIVAL_MODEL_FILE_NAME,
         ),
-        crowd_model_path=_resolve_path(
-            "PT_CROWD_MODEL_PATH",
-            root / "artifacts" / "trained_models" / "crowd_estimation_model.joblib"
+        crowd_model_path=resolve_env_path(
+            CROWD_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / CROWD_MODEL_FILE_NAME,
         ),
-        crowding_model_path=_resolve_path(
-            "PT_CROWDING_MODEL_PATH",
-            root / "artifacts" / "trained_models" / "crowding_level_model.joblib"
+        crowding_model_path=resolve_env_path(
+            CROWDING_MODEL_PATH_ENV_VAR,
+            root / ARTIFACTS_DIR_NAME / TRAINED_MODELS_DIR_NAME / CROWDING_MODEL_FILE_NAME,
         ),
     )
     return PredictionService(config=config)
